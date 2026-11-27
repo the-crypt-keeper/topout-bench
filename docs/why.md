@@ -149,6 +149,25 @@ huge one is the point.
   piece on a retry. Lost counts the decisions where every attempt was cut off and the driver pressed `wait`. A lost decision is
   not a reply (its tick repeats the last attempt), so its denominator is the phase's decisions: accepted replies plus lost.
 
+## Score and frames
+
+The game keeps a score, and it is worth knowing what it is before reading it. NES Tetris pays 40, 100, 300 or 1200 points
+for clearing one, two, three or four lines at once, times the level plus one (the level is the lines cleared over ten, so
+in 100 pieces it reaches 4 at most), and 1 to 3 points when Down is held as a piece lands. Nothing else: no time, no holes.
+Rebuilt from the journals, that accounts for every point of every game.
+
+- **Score per piece keeps the clears and drops the rest.** Per line, a four-line clear pays 7.5 times a single; a double pays
+  barely more. So it says whether an arm builds for big clears, which lines and burden do not: arms that clear the same lines
+  can differ several-fold. The points for holding Down are left out: where an arm rarely clears, they are most of its score
+  and they count how often it pressed `drop`. It is the game's own points at the presses that cleared, so no scoring table
+  lives in the code.
+- **Frames per piece is how efficiently an arm plays.** Thinking costs no game time, so frames come from presses (at least the
+  lag each) and from gravity. An arm that drops its pieces spends far fewer than one that presses `wait` and lets them fall.
+  Nothing in tetris100 punishes the slow way, since the level barely rises; it is a cost, like tokens per piece.
+- **Not score per frame.** It is the first divided by the second, so it ranks arms that play alike the same as score per piece,
+  and otherwise mixes how an arm plays with how long it takes. Kept apart, each says one thing.
+- **Per game for now.** An arm's average would pool survivors with top-outs.
+
 ## The shape of the tools
 
 **One figure library.** The static scripts used matplotlib and the Explorer Plotly, and the Explorer's were better. Now every

@@ -35,6 +35,9 @@ def test_a_digest_is_what_the_journal_holds(game):
     assert [p["dead"] for p in d["pieces"]] == dead and d["burden"] == ledger.burden(dead, run["max_pieces"])
     assert d["phases"] == decisions.count(journals.records(game))
     assert sum(p["cleared"] for p in d["pieces"]) == d["lines"]
+    summary = journals.summary(game)
+    assert d["frames_per_piece"] == summary["frames"] / len(d["pieces"])
+    assert 0 <= d["score_per_piece"] * len(d["pieces"]) <= summary["score"]     # clears only: drop points left out
     for p in d["pieces"]:
         rs = store.replies(game, p["piece"])
         assert len(rs) == sum(p["replies"]) and sum(r["tokens"] for r in rs) == sum(p["tokens"])

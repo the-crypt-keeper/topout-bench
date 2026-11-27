@@ -187,7 +187,8 @@ def game_view(data: Data, nav: Nav, name: str, key: str):
         html.Div(nums(("burden", f"{g['burden']:.2f}"), ("pieces", len(g["pieces"])), ("lines", g["lines"]),
                       ("ended", "reached the end" if g["survived"] else "topped out"),
                       ("truncated replies", sum(p["truncated"] for p in g["pieces"])), ("nudges", sum(p["nudged"] for p in g["pieces"])),
-                      ("lost decisions", sum(p["lost"] for p in g["pieces"]))), className="card"),
+                      ("lost decisions", sum(p["lost"] for p in g["pieces"])),
+                      ("score per piece", f"{g['score_per_piece']:.1f}"), ("frames per piece", f"{g['frames_per_piece']:.0f}")), className="card"),
         card("Tokens, and the board", "Blue planning, orange execution; crosses truncated, red triangles nudged, diamonds lost decisions. Below: dead (orange) and live (pale) rows "
              "on the board each piece spawned into. Click a piece.", dcc.Graph(id={"kind": "to-piece", "i": f"{name}|{key}"}, figure=game_figure(g, nav.narrow), config=NOBAR)),
         card("Every board", "As each piece spawned. Click one.", html.Div(boards, className="boards" + (" small" if nav.narrow else "")),

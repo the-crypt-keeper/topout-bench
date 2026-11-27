@@ -68,12 +68,12 @@ def table(kind: str, data: Data, names: list[str]) -> None:
             a = data.arms[n]
             print(f"{n:{w}s}  {len(a['games']):5d}  {a['burden']:6.2f}  [{a['ci'][0]:5.2f}, {a['ci'][1]:5.2f}]  {a['mean']:17,.0f}  {a['median']:7,.0f}  {a['reached']:11d}")
     elif kind == "games":
-        print(f"{'arm':{w}s}  game           burden  pieces  lines  ended        sealed cells  truncated  nudged  lost")
+        print(f"{'arm':{w}s}  game           burden  pieces  lines  ended        sealed cells  truncated  nudged  lost  score/piece  frames/piece")
         for n in names:
             for g in data.arms[n]["games"]:
                 ps = g["pieces"]
                 print(f"{n:{w}s}  {g['key']:13s}  {g['burden']:6.2f}  {len(ps):6d}  {g['lines']:5d}  {'reached end' if g['survived'] else 'topped out ':11s}  "
-                      f"{ps[-1]['sealed']:12d}  {sum(p['truncated'] for p in ps):9d}  {sum(p['nudged'] for p in ps):6d}  {sum(p['lost'] for p in ps):4d}")
+                      f"{ps[-1]['sealed']:12d}  {sum(p['truncated'] for p in ps):9d}  {sum(p['nudged'] for p in ps):6d}  {sum(p['lost'] for p in ps):4d}  {g['score_per_piece']:10.1f}  {g['frames_per_piece']:12.0f}")
     elif kind == "decisions":
         print(f"{'arm':{w}s}  phase      replies      tokens p10/p50/p90/max  truncated  nudged   lost")
         for n in names:
