@@ -3,10 +3,7 @@
 Contract. Reads journals; writes only under the cache directory. A digest holds numbers and boards, not the model's
 words: a piece's replies are read from the journal when asked for (replies). Deleting the cache loses nothing.
 
-Two rates per game, from the engine's own counters: score per piece counts only the points the game paid at presses
-that cleared lines (its soft-drop points, 1 to 3 at a drop that lands, are left out: for arms that rarely clear they
-are most of the score, and they say how often drop was pressed); frames per piece is the game time the summary records,
-spent by presses and gravity, never by thinking.
+Two rates per game, from the summary: the game's final score and its frames, each over the pieces played.
 
 A digest is reused while the journal's path, size and modification time are unchanged and the code that computes it is
 (its sources are part of the key). Games still running are not digested.
@@ -34,13 +31,6 @@ def digest(path: Path) -> dict | None:
     run = journals.run_record(path)
     records = [r for r in journals.records(path) if r.get("kind") in ("tick", "reply", "capped")]
     pieces: dict[int, dict] = {}
-    cleared_score, last = 0, None                # (score, lines) at the press before
-    for r in [*records, summary]:
-        if "score" not in r or r.get("kind") not in ("tick", "summary"):
-            continue
-        if last and r["lines"] > last[1]:
-            cleared_score += r["score"] - last[0]
-        last = (r["score"], r["lines"])
     for r in records:
         if r.get("no_piece"):
             continue
@@ -71,7 +61,7 @@ def digest(path: Path) -> dict | None:
         a["sealing"] = b["sealed"] - a["sealed"] if b and not (a["overlap"] or b["overlap"]) else None
     return {"path": str(path), "id": journals.game_id(path), "sampler": run.get("sampler") or {},
             "model": run.get("model"), "survived": summary["termination"] == "max_pieces", "lines": summary["lines"],
-            "score_per_piece": cleared_score / len(out), "frames_per_piece": summary["frames"] / len(out),
+            "score_per_piece": summary["score"] / len(out), "frames_per_piece": summary["frames"] / len(out),
             "turns": run["max_pieces"], "burden": ledger.burden([p["dead"] for p in out], run["max_pieces"]),
             "pieces": out, "phases": decisions.count(records)}
 

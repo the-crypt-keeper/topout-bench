@@ -23,7 +23,7 @@ Explorer and in `topout-plot`.
 | **truncated** | a reply cut off by its token limit. It is tried again, and every attempt counts |
 | **nudged** | a reply with no tool call; `wait` was pressed for it |
 | **lost** | a decision whose every attempt was truncated: `wait` was pressed and the piece's conversation started over |
-| **score per piece** | the game's own score, counting only what it paid for clears, over the pieces played. It rewards building for big clears |
+| **score per piece** | the game's final score over the pieces played. It rewards building for big clears |
 | **frames per piece** | game time per piece. Thinking costs none: it is spent by presses and by gravity, so an arm that lets pieces fall uses more |
 | **reached the end** | all 100 pieces placed. Otherwise the game **topped out** |
 

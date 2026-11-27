@@ -156,11 +156,11 @@ for clearing one, two, three or four lines at once, times the level plus one (th
 in 100 pieces it reaches 4 at most), and 1 to 3 points when Down is held as a piece lands. Nothing else: no time, no holes.
 Rebuilt from the journals, that accounts for every point of every game.
 
-- **Score per piece keeps the clears and drops the rest.** Per line, a four-line clear pays 7.5 times a single; a double pays
+- **Score per piece is the final score over the pieces.** Per line, a four-line clear pays 7.5 times a single; a double pays
   barely more. So it says whether an arm builds for big clears, which lines and burden do not: arms that clear the same lines
-  can differ several-fold. The points for holding Down are left out: where an arm rarely clears, they are most of its score
-  and they count how often it pressed `drop`. It is the game's own points at the presses that cleared, so no scoring table
-  lives in the code.
+  can differ several-fold. The points for holding Down stay in. Where an arm clears often they are a small part of it; where
+  it rarely clears they are most of it, but the number is then near zero and burden already says the rest. Taking them out
+  meant rebuilding the score press by press, to report a number the game never shows.
 - **Frames per piece is how efficiently an arm plays.** Thinking costs no game time, so frames come from presses (at least the
   lag each) and from gravity. An arm that drops its pieces spends far fewer than one that presses `wait` and lets them fall.
   Nothing in tetris100 punishes the slow way, since the level barely rises; it is a cost, like tokens per piece.
