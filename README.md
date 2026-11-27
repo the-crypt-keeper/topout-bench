@@ -19,7 +19,7 @@
 Via [gym-tetris](https://github.com/Kautenja/gym-tetris), which provides the emulator and the game: this repository
 contains no ROM. Not affiliated with or endorsed by The Tetris Company.
 
-![Burden against tokens per piece](docs/img/burden.png)
+![Burden against tokens per piece](www/img/burden.png)
 
 *Each dot is a model at one effort. Up is better play, left is less thinking. A snapshot: the data has moved on.*
 

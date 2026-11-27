@@ -40,7 +40,7 @@ Explorer and in `topout-plot`.
 
 ## Burden against thinking
 
-![burden](img/burden.png)
+![burden](../www/img/burden.png)
 
 One dot per arm. **Up is better** (the axis runs from 0 at the top), **left is cheaper**. Both tokens options are per piece,
 for the piece's whole conversation: the *mean* counts the long tail (what it costs), the *median* does not. Bars are the 95%
@@ -61,7 +61,7 @@ never played.
 
 ## Every game
 
-![games](img/games.png)
+![games](../www/img/games.png)
 
 Each mark is one game's burden: **squares** reached the end, **circles** topped out, the dash is the arm's mean. This is the
 comparison itself; the interval above is a summary of it.
@@ -72,7 +72,7 @@ not the same as playing well: a game that tops out late can carry less burden th
 
 ## Decisions
 
-![decisions](img/decisions.png)
+![decisions](../www/img/decisions.png)
 
 A fingerprint per arm. **Blue, up, is planning. Orange, down, is execution.** They are different populations and are never
 added together; each is a share of its own phase.
@@ -81,7 +81,7 @@ added together; each is a share of its own phase.
 |---|---|
 | completion tokens | log scale, 16 to 65k. Each half is scaled to its own tallest bar, so compare *shapes and positions*, not heights. Black is truncated |
 | calls / reply | tool calls per reply, 0 to 6+. 0 is a nudge. Each half is on one scale for all the arms drawn |
-| buttons | two strips: planning over execution |
+| buttons | two strips: planning over execution. Green start, amber left, pink right, dark green rotate, purple drop, red wait |
 | replies / piece | both phases together: it is a property of the piece |
 | truncated, nudged | shares of that phase's replies, planning over execution |
 | lost | share of that phase's decisions (accepted replies and lost ones) where every attempt was truncated |
@@ -98,7 +98,7 @@ What to look for, with examples above:
 
 ## The triangle
 
-![triangle](img/triangle.png)
+![triangle](../www/img/triangle.png)
 
 Every board a piece spawned into is a point: live rows across, dead rows up. The rest of the 20 rows are empty, so the
 dashed line is a full board. Colour is the share of the arm's pieces, in log, on one range for all panels. Rings are each
@@ -119,7 +119,7 @@ on a faint cell.
 
 ## Moves
 
-![moves](img/moves.png)
+![moves](../www/img/moves.png)
 
 Every placement: lines cleared across, sealed cells added up (below zero is dug out). Colour is its share of the arm's
 placements, log, one range for all panels. The numbers are each column's mean change in sealed cells, and its count.
@@ -130,7 +130,7 @@ placements, log, one range for all panels. The numbers are each column's mean ch
 
 ## One game, one piece
 
-![one piece](img/explore-piece.png)
+![one piece](../www/img/explore-piece.png)
 
 A **game** page plots its tokens per piece (planning and execution), where it was truncated or nudged, dead and live rows
 on each board, and every board. This is the one place piece number is an axis: it is one game's history, not a comparison.
@@ -140,7 +140,7 @@ press, and the model's thinking. Haiku's thinking is followed in its journals by
 
 ## Comparing arms
 
-![compare](img/explore-compare.png)
+![compare](../www/img/explore-compare.png)
 
 Up to four arms side by side share one scrubber, one triangle range, one moves scale and one set of fingerprint scales.
 

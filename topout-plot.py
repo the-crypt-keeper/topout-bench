@@ -1,7 +1,7 @@
 """topout-plot: the Explorer's figures as still images or pages, and their numbers as tables.
 
     python topout-plot.py burden | games | decisions | triangle | moves
-        [--dataset DIR] [--arm NAME=PATH[,PATH...] ...] [--only NAME ...] [-o FILE] [--table]
+        [--dataset DIR] [--arm NAME=PATH[,PATH...] ...] [--only NAME ...] [-o FILE] [--table] [--bare]
 
 Contract. Reads finished journals (games still running are skipped and counted) through topout/data.py and its cache.
 Writes the file named by -o and nothing else; --table prints. At least one of the two. The figures are topout-explore's
@@ -37,15 +37,17 @@ def choose(data: Data, only: list[str]) -> list[str]:
     return [n for n in data.arms if not only or any(n == o or n.startswith(o + " ") for o in only)]
 
 
-def figure(kind: str, data: Data, names: list[str], show: str, tokens: str, columns: int):
+def figure(kind: str, data: Data, names: list[str], show: str, tokens: str, columns: int, bare: bool = False):
     title, note = figures.NOTES[kind]
+    caption = figures.captioned if not bare else lambda fig, title, note, width: fig.update_layout(
+        width=width, margin=dict(t=max(fig.layout.margin.t or 14, 40)))
     games = [data.arms[n]["games"] for n in names]
     if kind == "burden":
-        return figures.captioned(figures.burden_figure(data, names, tokens, show), title, f"{note} {figures.NOTES[show]}", 1250)
+        return caption(figures.burden_figure(data, names, tokens, show), title, f"{note} {figures.NOTES[show]}", 1250)
     if kind == "games":
-        return figures.captioned(figures.games_figure(data, names), title, note, 1250)
+        return caption(figures.games_figure(data, names), title, note, 1250)
     if kind == "decisions":
-        return figures.captioned(figures.fingerprints(data, names), title, f"{note} {figures.verb_key()}", 1250)
+        return caption(figures.fingerprints(data, names), title, f"{note} {figures.verb_key()}", 1250)
     if kind == "triangle":
         scale = figures.triangle_scale(games)
         panels = [figures.triangle_figure(g, scale) for g in games]
@@ -55,7 +57,7 @@ def figure(kind: str, data: Data, names: list[str], show: str, tokens: str, colu
         panels = [figures.moves_figure(g, scale) for g in games]
         note += " One scale for all panels."
     fig = figures.beside(panels, names, columns)
-    return figures.captioned(fig, title, note, max(640, 430 * min(columns, len(names))))
+    return caption(fig, title, note, max(640, 430 * min(columns, len(names))))
 
 
 def table(kind: str, data: Data, names: list[str]) -> None:
@@ -119,6 +121,7 @@ def main() -> None:
     ap.add_argument("--show", choices=tuple(figures.SHOW), default="ladders", help="burden: which arms")
     ap.add_argument("--tokens", choices=("mean", "median"), default="mean", help="burden: the mean includes the tail, what it costs")
     ap.add_argument("--columns", type=int, default=3, help="triangle and moves: panels to a row")
+    ap.add_argument("--bare", action="store_true", help="no title or note: for a page that says them itself (www/img)")
     a = ap.parse_args()
     if not a.out and not a.table:
         ap.error("give -o, --table or both")
@@ -133,7 +136,7 @@ def main() -> None:
     if a.table:
         table(a.kind, data, names)
     if a.out:
-        write(figure(a.kind, data, names, a.show, a.tokens, a.columns), a.out)
+        write(figure(a.kind, data, names, a.show, a.tokens, a.columns, a.bare), a.out)
         print(f"wrote {a.out}")
 
 

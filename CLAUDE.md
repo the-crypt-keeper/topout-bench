@@ -52,7 +52,7 @@ number means; overlap of intervals says nothing; no model, label or effort fact 
 games or pieces, no dataset size, no arm's burden, share or rank, no "the only" or "every other model". They are always
 stale, and anyone who wants them looks at the data. Say what happens and why, name an arm as an example if it helps, and
 keep to numbers that cannot move: the rules of the game, arithmetic, design constants, closed experiments. The pictures in
-docs/img are snapshots and say so; regenerate one when its view changes, not when the data does.
+www/img (one set, for the site and the docs alike) are snapshots and say so; regenerate one when its view changes, not when the data does.
 
 ## The Explorer (`topout-explore.py`)
 
@@ -65,7 +65,7 @@ The scrubber swaps cells and rings into the Python-built triangle. Board colours
 ## The site (`www/`)
 
 Static, self-contained, served as the root of topoutbench.com (`python3 -m http.server -d www` to look). It follows
-reasonscape's `www/index.html` style. Same rule as the docs: no moving figures; `img/` are snapshots. `replay.js` holds two
+reasonscape's `www/index.html` style. Same rule as the docs: no moving figures; `img/` are snapshots, the docs' too: `topout-plot --bare`, the page around them giving title and note. `replay.js` holds two
 recorded games' boards.
 
 ## Working here
