@@ -74,3 +74,9 @@ recorded games' boards.
 
 Before refactoring a figure, hash `fig.to_json()` for every figure on the dataset before and after: that is how the move to
 figures.py was checked. Drive the Explorer in a real browser after touching it; tests do not see layout or JavaScript.
+
+**Phone width is 360 CSS px** (the narrowest current phone; iPhone 16 and Pixel 8 are 393-412), for the site and the
+Explorer alike: it must not scroll sideways there. Desktop is 1280. The Explorer's phone layout starts below 800 px; 360 is
+the width to check, not a breakpoint. Check with a real viewport (Playwright `new_page(viewport={"width": 360, ...})`, via
+`uvx --with playwright`), never `chrome --window-size`: desktop Chrome will not lay out narrower than about 500 px, and
+the screenshot is cropped to the size asked for, which looks like overflow that is not there.

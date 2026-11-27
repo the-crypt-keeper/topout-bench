@@ -171,7 +171,7 @@ def fingerprints(data: Data, names: list[str]) -> go.Figure:
     """One row per arm in seven columns. Each column is one set of bars with a per-row base, so a row costs no traces."""
     cols = ["completion tokens", "calls / reply", "buttons", "replies / piece", "truncated", "nudged", "lost"]
     fig = make_subplots(1, 7, shared_yaxes=True, horizontal_spacing=0.012, subplot_titles=cols,
-                        column_widths=[2.4, 1, 1.7, 1.3, .8, .8, .8])
+                        column_widths=[2.4, 1.1, 1.7, 1.3, .65, .65, .65])
     rows = {n: -i for i, n in enumerate(names)}
     both = {n: data.arms[n]["both"] for n in names}
 
@@ -240,7 +240,7 @@ def fingerprints(data: Data, names: list[str]) -> go.Figure:
     marks = sorted({16, 256, 1024, 4096, 16384} | {c for c in caps if c > 16384})
     fig.update_xaxes(tickvals=[(np.log2(m) - LOW) / (HIGH - LOW) * BINS - .5 for m in marks],
                      ticktext=[str(m) if m < 1000 else f"{m // 1000}k" for m in marks], range=[-.6, BINS - .4], row=1, col=1)
-    fig.update_xaxes(tickvals=list(range(CALLS + 1)), ticktext=[*map(str, range(CALLS)), f"{CALLS}+"], range=[-.6, CALLS + .6], row=1, col=2)
+    fig.update_xaxes(tickvals=[0, 1, 3, CALLS], ticktext=["0", "1", "3", f"{CALLS}+"], tickangle=0, range=[-.6, CALLS + .6], row=1, col=2)
     fig.update_xaxes(range=[0, 1], showticklabels=False, row=1, col=3)
     fig.update_xaxes(tickvals=[1, 4, 8, 12, REPLIES], ticktext=["1", "4", "8", "12", f"{REPLIES}+"], range=[.4, REPLIES + .6], row=1, col=4)
     return fig
