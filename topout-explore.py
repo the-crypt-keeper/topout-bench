@@ -188,7 +188,7 @@ def game_view(data: Data, nav: Nav, name: str, key: str):
                       ("ended", "reached the end" if g["survived"] else "topped out"),
                       ("truncated replies", sum(p["truncated"] for p in g["pieces"])), ("nudges", sum(p["nudged"] for p in g["pieces"])),
                       ("lost decisions", sum(p["lost"] for p in g["pieces"]))), className="card"),
-        card("Tokens, and the board", "Blue planning, orange execution; crosses truncated, red triangles nudged. Below: dead (orange) and live (pale) rows "
+        card("Tokens, and the board", "Blue planning, orange execution; crosses truncated, red triangles nudged, diamonds lost decisions. Below: dead (orange) and live (pale) rows "
              "on the board each piece spawned into. Click a piece.", dcc.Graph(id={"kind": "to-piece", "i": f"{name}|{key}"}, figure=game_figure(g, nav.narrow), config=NOBAR)),
         card("Every board", "As each piece spawned. Click one.", html.Div(boards, className="boards" + (" small" if nav.narrow else "")),
              dcc.Store(id="boards-data", data=[[f"p-{p['piece']}", p["board"]] for p in g["pieces"]]), html.Span(id="boards-sink"))]

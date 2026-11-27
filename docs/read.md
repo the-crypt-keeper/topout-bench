@@ -132,7 +132,7 @@ placements, log, one range for all panels. The numbers are each column's mean ch
 
 ![one piece](../www/img/explore-piece.png)
 
-A **game** page plots its tokens per piece (planning and execution), where it was truncated or nudged, dead and live rows
+A **game** page plots its tokens per piece (planning and execution), where it was truncated, nudged or lost a decision, dead and live rows
 on each board, and every board. This is the one place piece number is an axis: it is one game's history, not a comparison.
 
 A **piece** page shows the board before and after, and each reply: its phase, tokens, calls, the board shown before each

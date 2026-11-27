@@ -291,12 +291,13 @@ def game_figure(g: dict, narrow: bool = False) -> go.Figure:
     hover = [f"<b>piece {p['piece']} ({p['name']})</b><br>planning {p['tokens'][0]:,}, execution {p['tokens'][1]:,} tokens<br>"
              f"{sum(p['replies'])} replies, {len(p['presses'])} presses<br>cleared {p['cleared']}"
              + (f", sealed {p['sealing']:+d}" if p["sealing"] is not None else "")
-             + (f"<br>{p['truncated']} truncated" if p["truncated"] else "") + (f"<br>{p['nudged']} nudged" if p["nudged"] else "") for p in ps]
+             + (f"<br>{p['truncated']} truncated" if p["truncated"] else "") + (f"<br>{p['nudged']} nudged" if p["nudged"] else "")
+             + (f"<br>{p['lost']} lost" if p["lost"] else "") for p in ps]
     for ph, color in ((0, PLAN), (1, EXEC)):
         fig.add_bar(x=x, y=[p["tokens"][ph] for p in ps], marker=dict(color=color, line=dict(width=0)), hovertext=hover, hoverinfo="text",
                     customdata=x, row=1, col=1)
     top = max(sum(p["tokens"]) for p in ps)
-    for key, symbol, off, color in (("truncated", "x", 1.05, INK), ("nudged", "triangle-down", 1.12, "#c0392b")):
+    for key, symbol, off, color in (("truncated", "x", 1.05, INK), ("nudged", "triangle-down", 1.12, "#c0392b"), ("lost", "diamond", 1.19, INK)):
         hit = [p for p in ps if p[key]]
         fig.add_scatter(x=[p["piece"] for p in hit], y=[top * off] * len(hit), mode="markers", marker=dict(symbol=symbol, color=color, size=8),
                         customdata=[p["piece"] for p in hit], hovertext=[f"piece {p['piece']}: {p[key]} {key}" for p in hit], hoverinfo="text", row=1, col=1)
