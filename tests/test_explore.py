@@ -36,7 +36,8 @@ def test_a_digest_is_what_the_journal_holds(game):
     assert d["phases"] == decisions.count(journals.records(game))
     assert sum(p["cleared"] for p in d["pieces"]) == d["lines"]
     summary = journals.summary(game)
-    assert (d["score_per_piece"], d["frames_per_piece"]) == (summary["score"] / len(d["pieces"]), summary["frames"] / len(d["pieces"]))
+    ticks = sum(t.get("kind") == "tick" and not t.get("no_piece") for t in journals.records(game))
+    assert (d["score_per_piece"], d["presses_per_piece"]) == (summary["score"] / len(d["pieces"]), ticks / len(d["pieces"]))
     for p in d["pieces"]:
         rs = store.replies(game, p["piece"])
         assert len(rs) == sum(p["replies"]) and sum(r["tokens"] for r in rs) == sum(p["tokens"])

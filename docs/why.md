@@ -149,7 +149,7 @@ huge one is the point.
   piece on a retry. Lost counts the decisions where every attempt was cut off and the driver pressed `wait`. A lost decision is
   not a reply (its tick repeats the last attempt), so its denominator is the phase's decisions: accepted replies plus lost.
 
-## Score and frames
+## Score and presses
 
 The game keeps a score, and it is worth knowing what it is before reading it. NES Tetris pays 40, 100, 300 or 1200 points
 for clearing one, two, three or four lines at once, times the level plus one (the level is the lines cleared over ten, so
@@ -161,11 +161,12 @@ Rebuilt from the journals, that accounts for every point of every game.
   can differ several-fold. The points for holding Down stay in. Where an arm clears often they are a small part of it; where
   it rarely clears they are most of it, but the number is then near zero and burden already says the rest. Taking them out
   meant rebuilding the score press by press, to report a number the game never shows.
-- **Frames per piece is how efficiently an arm plays.** Thinking costs no game time, so frames come from presses (at least the
-  lag each) and from gravity. An arm that drops its pieces spends far fewer than one that presses `wait` and lets them fall.
-  Nothing in tetris100 punishes the slow way, since the level barely rises; it is a cost, like tokens per piece.
-- **Not score per frame.** It is the first divided by the second, so it ranks arms that play alike the same as score per piece,
-  and otherwise mixes how an arm plays with how long it takes. Kept apart, each says one thing.
+- **Presses per piece is how directly an arm steers.** It was frames per piece first, but thinking costs no game time and
+  every button costs exactly the lag, a constant we chose; only `wait` differs, running until gravity moves the piece a row.
+  Frames were presses times our constants. Presses carry the same information without them; how many are `wait` is the
+  decisions figure's buttons strip.
+- **Not score per frame.** It divides one by the other, so it ranks arms that play alike the same as score per piece, and
+  otherwise mixes how an arm plays with how long it takes. Kept apart, each says one thing.
 - **Per game for now.** An arm's average would pool survivors with top-outs.
 
 ## The shape of the tools
