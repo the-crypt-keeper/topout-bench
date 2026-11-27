@@ -22,6 +22,7 @@ Explorer and in `topout-plot`.
 | **burden** | dead rows averaged over all 100 turns of a game. A turn after the game ended counts as 20. 0 is perfect, 20 is worst |
 | **truncated** | a reply cut off by its token limit. It is tried again, and every attempt counts |
 | **nudged** | a reply with no tool call; `wait` was pressed for it |
+| **lost** | a decision whose every attempt was truncated: `wait` was pressed and the piece's conversation started over |
 | **reached the end** | all 100 pieces placed. Otherwise the game **topped out** |
 
 ## A ten minute tour
@@ -83,6 +84,7 @@ added together; each is a share of its own phase.
 | buttons | two strips: planning over execution |
 | replies / piece | both phases together: it is a property of the piece |
 | truncated, nudged | shares of that phase's replies, planning over execution |
+| lost | share of that phase's decisions (accepted replies and lost ones) where every attempt was truncated |
 
 What to look for, with examples above:
 

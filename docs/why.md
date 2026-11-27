@@ -144,6 +144,10 @@ huge one is the point.
   truncated plans are retried.
 - **Truncated and nudged are part of the profile**, so they are columns. "Start alone" was too, and was dropped: the buttons
   strip already shows it.
+- **Lost is a column too, a share of decisions, not replies.** A truncated request is sent again, so truncated alone says how
+  often an arm was cut off, not what that cost it: an arm can be cut off on most of its plans and still decide nearly every
+  piece on a retry. Lost counts the decisions where every attempt was cut off and the driver pressed `wait`. A lost decision is
+  not a reply (its tick repeats the last attempt), so its denominator is the phase's decisions: accepted replies plus lost.
 
 ## The shape of the tools
 

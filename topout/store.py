@@ -35,7 +35,7 @@ def digest(path: Path) -> dict | None:
         p = pieces.get(r["pieces"])
         if p is None:
             p = pieces[r["pieces"]] = dict(piece=r["pieces"], name=None, board=None, tokens=[0, 0], replies=[0, 0],
-                                           presses=[], truncated=0, nudged=0)
+                                           presses=[], truncated=0, nudged=0, lost=0)
         if r["kind"] == "tick":
             if p["board"] is None:
                 board, p["overlap"] = ledger.spawn_board(r)
@@ -43,6 +43,7 @@ def digest(path: Path) -> dict | None:
                 p |= dict(board=board.replace("\n", ""), name=(r.get("piece") or "?")[0], lines=r["lines"],
                           live=g["live_rows"], dead=g["dead_rows"], sealed=g["sealed"])
             p["presses"].append(r["action"])
+            p["lost"] += r.get("parse_error") == "capped"
         if is_reply(r):
             ph = 0 if r["conv_turn"] == 0 else 1
             p["tokens"][ph] += int((r["usage"] or {}).get("completion_tokens") or 0)

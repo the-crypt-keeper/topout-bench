@@ -32,7 +32,7 @@ NOTES = {
     "cost": "Cost frontier: each model's arm nearest the top left corner, burden and tokens (log) weighing alike.",
     "games": ("Every game", "Squares reached the end, circles topped out, the dash is the mean."),
     "decisions": ("How each arm decides", "Blue, up: planning replies. Orange, down: execution replies. Black: truncated. Each is a share of its "
-                  "own phase. Tokens are scaled to each half's tallest bar, calls to one scale for all arms drawn."),
+                  "own phase; lost, of its decisions (every attempt truncated, wait pressed). Tokens are scaled to each half's tallest bar, calls to one scale for all arms drawn."),
     "triangle": ("The triangle", "Boards spawned, by live and dead rows (log colour, share of the arm's pieces)."),
     "moves": ("Moves", "Each placement: lines cleared against sealed cells added. Numbers: the column's mean and count."),
 }
@@ -168,10 +168,10 @@ def games_figure(data: Data, names: list[str], narrow: bool = False) -> go.Figur
 
 
 def fingerprints(data: Data, names: list[str]) -> go.Figure:
-    """One row per arm in six columns. Each column is one set of bars with a per-row base, so a row costs no traces."""
-    cols = ["completion tokens", "calls / reply", "buttons", "replies / piece", "truncated", "nudged"]
-    fig = make_subplots(1, 6, shared_yaxes=True, horizontal_spacing=0.012, subplot_titles=cols,
-                        column_widths=[2.4, 1, 1.7, 1.3, .8, .8])
+    """One row per arm in seven columns. Each column is one set of bars with a per-row base, so a row costs no traces."""
+    cols = ["completion tokens", "calls / reply", "buttons", "replies / piece", "truncated", "nudged", "lost"]
+    fig = make_subplots(1, 7, shared_yaxes=True, horizontal_spacing=0.012, subplot_titles=cols,
+                        column_widths=[2.4, 1, 1.7, 1.3, .8, .8, .8])
     rows = {n: -i for i, n in enumerate(names)}
     both = {n: data.arms[n]["both"] for n in names}
 
@@ -223,13 +223,13 @@ def fingerprints(data: Data, names: list[str]) -> go.Figure:
                 xs.append(k); ys.append(.86 * v / ptop); bs.append(rows[n] - .43)
                 hs.append(f"<b>{n}</b><br>{v:.1%} of pieces took {k}{'+' if k == REPLIES else ''} replies")
     fig.add_bar(x=xs, y=ys, base=bs, width=.88, marker=dict(color=PIECE), hovertext=hs, hoverinfo="text", row=1, col=4)
-    for col, key in ((5, "truncated"), (6, "nudged")):
+    for col, key, of in ((5, "truncated", "replies"), (6, "nudged", "replies"), (7, "lost", "decisions")):
         top = max(.01, *(decisions.rates(both[n][ph])[key] for n in names for ph in (0, 1)))
         for ph, off, color in ((0, .2, PLAN), (1, -.2, EXEC)):
             v = [decisions.rates(both[n][ph])[key] for n in names]
             fig.add_bar(x=v, y=[rows[n] + off for n in names], orientation="h", width=.3, marker=dict(color=color),
                         text=[f"{x:.1%}" if x else "0" for x in v], textposition="outside", cliponaxis=False,
-                        hovertext=[f"<b>{n}</b><br>{PHASE[ph]}: {x:.1%} {key}" for n, x in zip(names, v)], hoverinfo="text",
+                        hovertext=[f"<b>{n}</b><br>{PHASE[ph]}: {x:.1%} of {of} {key}" for n, x in zip(names, v)], hoverinfo="text",
                         row=1, col=col)
         fig.update_xaxes(range=[0, top * 1.9], showticklabels=False, showgrid=False, row=1, col=col)
     layout(fig, 90 + 74 * len(names), barmode="overlay")

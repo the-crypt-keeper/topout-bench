@@ -66,20 +66,20 @@ def table(kind: str, data: Data, names: list[str]) -> None:
             a = data.arms[n]
             print(f"{n:{w}s}  {len(a['games']):5d}  {a['burden']:6.2f}  [{a['ci'][0]:5.2f}, {a['ci'][1]:5.2f}]  {a['mean']:17,.0f}  {a['median']:7,.0f}  {a['reached']:11d}")
     elif kind == "games":
-        print(f"{'arm':{w}s}  game           burden  pieces  lines  ended        sealed cells  truncated  nudged")
+        print(f"{'arm':{w}s}  game           burden  pieces  lines  ended        sealed cells  truncated  nudged  lost")
         for n in names:
             for g in data.arms[n]["games"]:
                 ps = g["pieces"]
                 print(f"{n:{w}s}  {g['key']:13s}  {g['burden']:6.2f}  {len(ps):6d}  {g['lines']:5d}  {'reached end' if g['survived'] else 'topped out ':11s}  "
-                      f"{ps[-1]['sealed']:12d}  {sum(p['truncated'] for p in ps):9d}  {sum(p['nudged'] for p in ps):6d}")
+                      f"{ps[-1]['sealed']:12d}  {sum(p['truncated'] for p in ps):9d}  {sum(p['nudged'] for p in ps):6d}  {sum(p['lost'] for p in ps):4d}")
     elif kind == "decisions":
-        print(f"{'arm':{w}s}  phase      replies      tokens p10/p50/p90/max  truncated  nudged")
+        print(f"{'arm':{w}s}  phase      replies      tokens p10/p50/p90/max  truncated  nudged   lost")
         for n in names:
             for phase, d in zip(figures.PHASE, data.arms[n]["both"]):
                 ts = sorted(d["tokens"])
                 q = "/".join(str(ts[min(len(ts) - 1, int(p * len(ts)))]) for p in (.1, .5, .9, 1)) if ts else "-"
                 r = decisions.rates(d)
-                print(f"{n:{w}s}  {phase:9s}  {d['n']:7d}  {q:>26s}  {r['truncated']:9.1%}  {r['nudged']:6.1%}")
+                print(f"{n:{w}s}  {phase:9s}  {d['n']:7d}  {q:>26s}  {r['truncated']:9.1%}  {r['nudged']:6.1%}  {r['lost']:5.1%}")
     elif kind == "triangle":
         print(f"{'arm':{w}s}  boards  dead rows p10/p50/p90  live rows p10/p50/p90")
         for n in names:

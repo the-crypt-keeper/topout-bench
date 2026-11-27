@@ -186,7 +186,8 @@ def game_view(data: Data, nav: Nav, name: str, key: str):
         crumbs(("All arms", nav.to()), (name, nav.to(arm=name)), (f"game {key}", None)), html.Div(step, className="ctl"),
         html.Div(nums(("burden", f"{g['burden']:.2f}"), ("pieces", len(g["pieces"])), ("lines", g["lines"]),
                       ("ended", "reached the end" if g["survived"] else "topped out"),
-                      ("truncated replies", sum(p["truncated"] for p in g["pieces"])), ("nudges", sum(p["nudged"] for p in g["pieces"]))), className="card"),
+                      ("truncated replies", sum(p["truncated"] for p in g["pieces"])), ("nudges", sum(p["nudged"] for p in g["pieces"])),
+                      ("lost decisions", sum(p["lost"] for p in g["pieces"]))), className="card"),
         card("Tokens, and the board", "Blue planning, orange execution; crosses truncated, red triangles nudged. Below: dead (orange) and live (pale) rows "
              "on the board each piece spawned into. Click a piece.", dcc.Graph(id={"kind": "to-piece", "i": f"{name}|{key}"}, figure=game_figure(g, nav.narrow), config=NOBAR)),
         card("Every board", "As each piece spawned. Click one.", html.Div(boards, className="boards" + (" small" if nav.narrow else "")),

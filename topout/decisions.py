@@ -5,6 +5,9 @@ Contract. Counts a journal's replies; draws nothing. topout/figures.py draws the
 A reply is planning when it opens a conversation: a piece's first reply, a retry of it, or the first after a restart.
 Every attempt the engine returned is a reply, so a truncated one and its retry both count. Replies per piece is a
 property of the piece, so it is counted over both phases.
+
+A decision is what pressed something: an accepted reply (one not truncated), or a lost one, where every attempt was
+truncated and the driver pressed wait (its tick, parse_error "capped"). Lost is counted in the phase of the attempts.
 """
 from __future__ import annotations
 
@@ -25,13 +28,16 @@ def token_bin(t: int) -> int:
 
 
 def _empty() -> dict:
-    return dict(n=0, tokens=[], bins=Counter(), cut=Counter(), calls=Counter(), verbs=Counter(), truncated=0)
+    return dict(n=0, tokens=[], bins=Counter(), cut=Counter(), calls=Counter(), verbs=Counter(), truncated=0, lost=0)
 
 
 def count(records: Iterable[dict]) -> tuple[list[dict], Counter]:
     """Counts for planning (0) and execution (1), and replies per piece, over one game's records."""
     out, pieces = [_empty(), _empty()], Counter()
     for r in records:
+        if r.get("kind") == "tick" and r.get("parse_error") == "capped":
+            out[0 if r["conv_turn"] == 0 else 1]["lost"] += 1
+            continue
         if not is_reply(r):
             continue
         d, t = out[0 if r["conv_turn"] == 0 else 1], int((r["usage"] or {}).get("completion_tokens") or 0)
@@ -66,5 +72,7 @@ def share(counter: Counter, keys) -> list[float]:
 
 
 def rates(d: dict) -> dict[str, float]:
-    """Shares of the phase's replies: cut off by max_tokens or the context, and nudged (no tool call)."""
-    return {"truncated": d["truncated"] / (d["n"] or 1), "nudged": d["calls"][0] / (d["n"] or 1)}
+    """Shares of the phase's replies: cut off by max_tokens or the context, and nudged (no tool call); and the share of
+    its decisions lost (every attempt cut off, wait pressed)."""
+    made = d["n"] - d["truncated"] + d["lost"]
+    return {"truncated": d["truncated"] / (d["n"] or 1), "nudged": d["calls"][0] / (d["n"] or 1), "lost": d["lost"] / (made or 1)}
