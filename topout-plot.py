@@ -11,7 +11,8 @@ own (topout/figures.py).
 once with `plotly_get_chrome`) or .html (no browser, and keeps the hover). --only keeps the arms with that name or whose
 name starts with it: "Claude Haiku 5.5" is every effort of it.
 
-  burden     burden against tokens per piece; --show full ladder, best performance or cost frontier; --tokens mean or median
+  burden     burden against tokens per piece; --perf score or seconds (per piece) in place of burden; --show full ladder,
+             best performance or cost frontier; --tokens mean or median
   games      every game's burden, by arm
   decisions  planning and execution fingerprints
   triangle   spawn boards by live and dead rows, each game's last board ringed (squares reached the end)
@@ -37,13 +38,13 @@ def choose(data: Data, only: list[str]) -> list[str]:
     return [n for n in data.arms if not only or any(n == o or n.startswith(o + " ") for o in only)]
 
 
-def figure(kind: str, data: Data, names: list[str], show: str, tokens: str, columns: int, bare: bool = False):
-    title, note = figures.NOTES[kind]
+def figure(kind: str, data: Data, names: list[str], show: str, tokens: str, columns: int, bare: bool = False, perf: str = "burden"):
+    title, note = figures.NOTES[perf if kind == "burden" else kind]
     caption = figures.captioned if not bare else lambda fig, title, note, width: fig.update_layout(
         width=width, margin=dict(t=max(fig.layout.margin.t or 14, 40)))
     games = [data.arms[n]["games"] for n in names]
     if kind == "burden":
-        return caption(figures.burden_figure(data, names, tokens, show), title, f"{note} {figures.NOTES[show]}", 1250)
+        return caption(figures.burden_figure(data, names, tokens, show, perf=perf), title, f"{note} {figures.NOTES[show]}", 1250)
     if kind == "games":
         return caption(figures.games_figure(data, names), title, note, 1250)
     if kind == "decisions":
@@ -63,17 +64,17 @@ def figure(kind: str, data: Data, names: list[str], show: str, tokens: str, colu
 def table(kind: str, data: Data, names: list[str]) -> None:
     w = max(len(n) for n in names)
     if kind == "burden":
-        print(f"{'arm':{w}s}  games  burden  95% of mean     tokens/piece mean   median  reached end")
+        print(f"{'arm':{w}s}  games  burden  95% of mean     tokens/piece mean   median  reached end   score  s/piece")
         for n in sorted(names, key=lambda n: data.arms[n]["burden"]):
             a = data.arms[n]
-            print(f"{n:{w}s}  {len(a['games']):5d}  {a['burden']:6.2f}  [{a['ci'][0]:5.2f}, {a['ci'][1]:5.2f}]  {a['mean']:17,.0f}  {a['median']:7,.0f}  {a['reached']:11d}")
+            print(f"{n:{w}s}  {len(a['games']):5d}  {a['burden']:6.2f}  [{a['ci']['burden'][0]:5.2f}, {a['ci']['burden'][1]:5.2f}]  {a['mean']:17,.0f}  {a['median']:7,.0f}  {a['reached']:11d}  {a['score']:6,.0f}  {a['seconds']:7.2f}")
     elif kind == "games":
-        print(f"{'arm':{w}s}  game           burden  pieces  lines  ended        sealed cells  truncated  nudged  lost  score/piece  presses/piece")
+        print(f"{'arm':{w}s}  game           burden  pieces  lines  ended        sealed cells  truncated  nudged  lost    score  s/piece")
         for n in names:
             for g in data.arms[n]["games"]:
                 ps = g["pieces"]
                 print(f"{n:{w}s}  {g['key']:13s}  {g['burden']:6.2f}  {len(ps):6d}  {g['lines']:5d}  {'reached end' if g['survived'] else 'topped out ':11s}  "
-                      f"{ps[-1]['sealed']:12d}  {sum(p['truncated'] for p in ps):9d}  {sum(p['nudged'] for p in ps):6d}  {sum(p['lost'] for p in ps):4d}  {g['score_per_piece']:10.1f}  {g['presses_per_piece']:13.1f}")
+                      f"{ps[-1]['sealed']:12d}  {sum(p['truncated'] for p in ps):9d}  {sum(p['nudged'] for p in ps):6d}  {sum(p['lost'] for p in ps):4d}  {g['score']:6,}  {g['seconds']:7.2f}")
     elif kind == "decisions":
         print(f"{'arm':{w}s}  phase      replies      tokens p10/p50/p90/max  truncated  nudged   lost")
         for n in names:
@@ -120,6 +121,7 @@ def main() -> None:
     ap.add_argument("--table", action="store_true", help="print the numbers")
     ap.add_argument("--show", choices=tuple(figures.SHOW), default="ladders", help="burden: which arms")
     ap.add_argument("--tokens", choices=("mean", "median"), default="mean", help="burden: the mean includes the tail, what it costs")
+    ap.add_argument("--perf", choices=tuple(figures.PERF), default="burden", help="burden: the performance axis (seconds: per piece)")
     ap.add_argument("--columns", type=int, default=3, help="triangle and moves: panels to a row")
     ap.add_argument("--bare", action="store_true", help="no title or note: for a page that says them itself (www/img)")
     a = ap.parse_args()
@@ -136,7 +138,7 @@ def main() -> None:
     if a.table:
         table(a.kind, data, names)
     if a.out:
-        write(figure(a.kind, data, names, a.show, a.tokens, a.columns, a.bare), a.out)
+        write(figure(a.kind, data, names, a.show, a.tokens, a.columns, a.bare, a.perf), a.out)
         print(f"wrote {a.out}")
 
 

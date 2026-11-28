@@ -3,8 +3,8 @@
 Contract. Reads journals; writes only under the cache directory. A digest holds numbers and boards, not the model's
 words: a piece's replies are read from the journal when asked for (replies). Deleting the cache loses nothing.
 
-Two rates per game: the game's final score over the pieces played, and presses over the pieces (every press, a lost
-decision's or a nudge's wait too).
+Besides burden, two numbers per game from its summary: the game's final score, and its game time per piece in seconds
+(frames / 60; thinking costs no game time, so this is presses and gravity).
 
 A digest is reused while the journal's path, size and modification time are unchanged and the code that computes it is
 (its sources are part of the key). Games still running are not digested.
@@ -62,7 +62,7 @@ def digest(path: Path) -> dict | None:
         a["sealing"] = b["sealed"] - a["sealed"] if b and not (a["overlap"] or b["overlap"]) else None
     return {"path": str(path), "id": journals.game_id(path), "sampler": run.get("sampler") or {},
             "model": run.get("model"), "survived": summary["termination"] == "max_pieces", "lines": summary["lines"],
-            "score_per_piece": summary["score"] / len(out), "presses_per_piece": sum(len(p["presses"]) for p in out) / len(out),
+            "score": summary["score"], "seconds": summary["frames"] / 60 / len(out),
             "turns": run["max_pieces"], "burden": ledger.burden([p["dead"] for p in out], run["max_pieces"]),
             "pieces": out, "phases": decisions.count(records)}
 

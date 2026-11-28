@@ -149,25 +149,28 @@ huge one is the point.
   piece on a retry. Lost counts the decisions where every attempt was cut off and the driver pressed `wait`. A lost decision is
   not a reply (its tick repeats the last attempt), so its denominator is the phase's decisions: accepted replies plus lost.
 
-## Score and presses
+## Score and seconds
+
+Flat numbers per game (score per piece, presses per piece, frames per piece) each said something and none read: a column
+in a table of 500 games. What reads is performance against tokens per piece, so score and time became other performance
+axes on the burden plot, one switch, the same arms and ladders.
 
 The game keeps a score, and it is worth knowing what it is before reading it. NES Tetris pays 40, 100, 300 or 1200 points
 for clearing one, two, three or four lines at once, times the level plus one (the level is the lines cleared over ten, so
 in 100 pieces it reaches 4 at most), and 1 to 3 points when Down is held as a piece lands. Nothing else: no time, no holes.
 Rebuilt from the journals, that accounts for every point of every game.
 
-- **Score per piece is the final score over the pieces.** Per line, a four-line clear pays 7.5 times a single; a double pays
-  barely more. So it says whether an arm builds for big clears, which lines and burden do not: arms that clear the same lines
-  can differ several-fold. The points for holding Down stay in. Where an arm clears often they are a small part of it; where
-  it rarely clears they are most of it, but the number is then near zero and burden already says the rest. Taking them out
-  meant rebuilding the score press by press, to report a number the game never shows.
-- **Presses per piece is how directly an arm steers.** It was frames per piece first, but thinking costs no game time and
-  every button costs exactly the lag, a constant we chose; only `wait` differs, running until gravity moves the piece a row.
-  Frames were presses times our constants. Presses carry the same information without them; how many are `wait` is the
-  decisions figure's buttons strip.
-- **Not score per frame.** It divides one by the other, so it ranks arms that play alike the same as score per piece, and
-  otherwise mixes how an arm plays with how long it takes. Kept apart, each says one thing.
-- **Per game for now.** An arm's average would pool survivors with top-outs.
+- **Score is the game's final score.** Per line, a four-line clear pays 7.5 times a single; a double barely more. So it says
+  whether an arm builds for big clears, which burden does not, and a game that topped out stopped scoring, as burden
+  charges it for the turns it never played. It is convex where burden is not: it spreads the arms at the top apart and
+  presses the rest towards zero, where burden still separates them. The points for holding Down stay in; they are most of
+  the score only where the score is near zero.
+- **Seconds is game time per piece** (frames / 60). Thinking costs none: every button costs the lag, a constant we chose,
+  and `wait` costs a row of gravity, so it is presses and waits in our units. It is per piece, so a short game is not a fast
+  one. It does not rise with effort and does not follow burden: an arm that plays badly can be quick (Gemma 4 31B), and
+  ladders that wait more as they think more get slower. Read it as how an arm steers beside how well it plays.
+- **Not score per frame.** It divides one by the other and mixes how an arm plays with how long it takes. Kept apart, each
+  says one thing.
 
 ## The shape of the tools
 

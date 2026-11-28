@@ -22,14 +22,22 @@ VERB_COLORS = ["#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
 RAMP = [[0, "#cde2fb"], [0.5, "#3987e5"], [1, "#0d366b"]]
 PHASE = ("planning", "execution")
 SHOW = {"ladders": "full ladder", "performance": "best performance", "cost": "cost frontier"}
+# What an arm's performance is read as: its name, the axis title, whether less is better, and how a value prints.
+PERF = {"burden": ("burden", "burden (up is better)", True, ".2f"),
+        "score": ("score", "score (up is better)", False, ",.0f"),
+        "seconds": ("seconds per piece", "game seconds per piece (up is better)", True, ".2f")}
 
 # What each figure shows, for the page around it and for the title of a still image.
 NOTES = {
     "burden": ("Burden against thinking", "Burden: dead rows averaged over every turn of the game, a turn after the game ended counting as 20. "
                "Bars: 95% interval of the mean, resampling games."),
+    "score": ("Score against thinking", "Score: the game's own, at its end; a big clear pays far more per line than a small one, and a "
+              "game that topped out stopped scoring. Bars: 95% interval of the mean, resampling games."),
+    "seconds": ("Seconds against thinking", "Seconds per piece: game time (frames / 60) over the pieces played. Thinking costs none; "
+                "presses and gravity do, and a wait costs the most. Bars: 95% interval of the mean, resampling games."),
     "ladders": "Full ladder: every arm, a line joining each effort ladder.",
-    "performance": "Best performance: each model's lowest burden.",
-    "cost": "Cost frontier: each model's arm nearest the top left corner, burden and tokens (log) weighing alike.",
+    "performance": "Best performance: each model's best arm on this axis.",
+    "cost": "Cost frontier: each model's arm nearest the top left corner, performance and tokens (log) weighing alike.",
     "games": ("Every game", "Squares reached the end, circles topped out, the dash is the mean."),
     "decisions": ("How each arm decides", "Blue, up: planning replies. Orange, down: execution replies. Black: truncated. Each is a share of its "
                   "own phase; lost, of its decisions (every attempt truncated, wait pressed). Tokens are scaled to each half's tallest bar, calls to one scale for all arms drawn."),
@@ -75,17 +83,21 @@ def place_labels(points: list[tuple[float, float]], texts: list[str], bars: list
     return out
 
 
-def one_per_model(data: Data, names: list[str], stat: str, show: str) -> list[str]:
-    """One arm of each model. performance: its lowest burden. cost: its arm nearest the top left corner, no burden at the
-    fewest tokens of any arm; both axes run 0 to 1 over every arm loaded (tokens in log), not only those shown, so choosing
-    arms never moves the corner or the scale."""
+def one_per_model(data: Data, names: list[str], stat: str, show: str, perf: str = "burden") -> list[str]:
+    """One arm of each model. performance: its best value of the measure. cost: its arm nearest the top left corner, the
+    best value (0 for what less is better of, the highest loaded for score) at the fewest tokens of any arm; both axes run 0
+    to 1 over every arm loaded (tokens in log), not only those shown, so choosing arms never moves the corner or the scale."""
     every = data.arms.values()
     lo, hi = min(np.log(a[stat]) for a in every), max(np.log(a[stat]) for a in every)
-    top = max(a["burden"] for a in every) or 1
+    less = PERF[perf][2]
+    top = max(a[perf] for a in every) or 1
+    worse = (lambda v: v / top) if less else (lambda v: 1 - v / top)
 
     def far(n):
         a = data.arms[n]
-        return a["burden"] if show == "performance" else np.hypot((np.log(a[stat]) - lo) / ((hi - lo) or 1), a["burden"] / top)
+        if show == "performance":
+            return a[perf] if less else -a[perf]
+        return np.hypot((np.log(a[stat]) - lo) / ((hi - lo) or 1), worse(a[perf]))
     best: dict[str, str] = {}
     for n in names:
         m = data.arms[n]["arm"].model
@@ -94,16 +106,18 @@ def one_per_model(data: Data, names: list[str], stat: str, show: str) -> list[st
     return list(best.values())
 
 
-def burden_figure(data: Data, names: list[str], stat: str, show: str, narrow: bool = False) -> go.Figure:
+def burden_figure(data: Data, names: list[str], stat: str, show: str, narrow: bool = False, perf: str = "burden") -> go.Figure:
+    """Performance against tokens per piece: burden, score or seconds per piece (PERF), up always better."""
+    label, title, less, fmt = PERF[perf]
     fig = go.Figure()
     if show != "ladders":
-        names = one_per_model(data, names, stat, show)
+        names = one_per_model(data, names, stat, show, perf)
     ladders: dict = {}
     for n in names:
         if data.arms[n]["arm"].ladder is not None:
             ladders.setdefault(data.arms[n]["arm"].ladder, []).append(n)
     for ns in ladders.values() if show == "ladders" else ():
-        fig.add_scatter(x=[data.arms[n][stat] for n in ns], y=[data.arms[n]["burden"] for n in ns], mode="lines",
+        fig.add_scatter(x=[data.arms[n][stat] for n in ns], y=[data.arms[n][perf] for n in ns], mode="lines",
                         line=dict(color=PLAN, width=2), opacity=0.35, hoverinfo="skip")
     text = {n: n for n in names}
     for ns in ladders.values() if show == "ladders" else ():
@@ -116,24 +130,30 @@ def burden_figure(data: Data, names: list[str], stat: str, show: str, narrow: bo
     A = [data.arms[n] for n in names]
     every = data.arms.values()                       # one range for every choice, so nothing moves when arms or the view change
     lo, hi = (np.log10(f(x[stat] for x in every)) for f in (min, max))
-    xr, yr = [lo - .06, hi + (.1 if narrow else .22)], [max(x["ci"][1] for x in every) + 1, -.6]
+    xr = [lo - .06, hi + (.1 if narrow else .22)]
+    if perf == "burden":                             # 0 is perfect: the axis starts just past it
+        yr = [max(x["ci"][perf][1] for x in every) + 1, -.6]
+    else:
+        bot, up = min(x["ci"][perf][0] for x in every), max(x["ci"][perf][1] for x in every)
+        pad = (up - bot) * .05 or 1
+        yr = [up + pad, max(0, bot - pad)] if less else [min(0, bot - pad), up + pad]
     wide = 284 if narrow else 1100
     px = lambda t, b: (wide * (np.log10(t) - xr[0]) / (xr[1] - xr[0]), 450 * (b - yr[1]) / (yr[0] - yr[1]))
     few = len(names) <= 30
     fig.add_scatter(
-        x=[a[stat] for a in A], y=[a["burden"] for a in A], mode="markers+text" if few else "markers", text=[text[n] for n in names],
-        textposition=place_labels([px(a[stat], a["burden"]) for a in A], [text[n] for n in names],
-                                  [(px(1, a["ci"][0])[1], px(1, a["ci"][1])[1]) for a in A], wide if narrow else 1e9), textfont=dict(size=10, color=INK), customdata=names,
+        x=[a[stat] for a in A], y=[a[perf] for a in A], mode="markers+text" if few else "markers", text=[text[n] for n in names],
+        textposition=place_labels([px(a[stat], a[perf]) for a in A], [text[n] for n in names],
+                                  [(px(1, a["ci"][perf][0])[1], px(1, a["ci"][perf][1])[1]) for a in A], wide if narrow else 1e9), textfont=dict(size=10, color=INK), customdata=names,
         marker=dict(size=11, color=PLAN, line=dict(color=SURFACE, width=2)),
-        error_y=dict(type="data", symmetric=False, array=[a["ci"][1] - a["burden"] for a in A],
-                     arrayminus=[a["burden"] - a["ci"][0] for a in A], color=PLAN, thickness=1.3, width=4),
-        hovertext=[f"<b>{n}</b><br>burden {a['burden']:.2f} [{a['ci'][0]:.2f}, {a['ci'][1]:.2f}]<br>tokens per piece: "
+        error_y=dict(type="data", symmetric=False, array=[a["ci"][perf][1] - a[perf] for a in A],
+                     arrayminus=[a[perf] - a["ci"][perf][0] for a in A], color=PLAN, thickness=1.3, width=4),
+        hovertext=[f"<b>{n}</b><br>{label} {a[perf]:{fmt}} [{a['ci'][perf][0]:{fmt}}, {a['ci'][perf][1]:{fmt}}]<br>tokens per piece: "
                    f"mean {a['mean']:,.0f}, median {a['median']:,.0f}<br>{a['reached']} of {len(a['games'])} reached the end"
                    for n, a in zip(names, A)], hoverinfo="text")
     fig.update_xaxes(type="log", title=f"completion tokens per piece, {stat} (log)", tickvals=[t * 10 ** e for e in range(2, 6) for t in (1, 2, 5)],
                      ticktext=[f"{t * 10 ** e / 1000:g}k" for e in range(2, 6) for t in (1, 2, 5)])
     fig.update_xaxes(range=xr)
-    fig.update_yaxes(title="burden (up is better)", range=yr)
+    fig.update_yaxes(title=title, range=yr)
     return layout(fig, 460 if narrow else 520, narrow)
 
 

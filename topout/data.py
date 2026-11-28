@@ -12,6 +12,7 @@ import numpy as np
 from topout import decisions, index, ledger, store
 
 CACHE = Path.home() / ".cache" / "topout"
+MEASURES = ("burden", "score", "seconds")      # per game, from the digest: what an arm's performance can be read as
 
 
 class Data:
@@ -32,13 +33,15 @@ class Data:
             for i, g in enumerate(games):
                 g["key"] = ids[i] if ids.count(ids[i]) == 1 else f"{ids[i]}-{i}"
             both, per_piece = decisions.merge(g["phases"] for g in games)
-            xs = [g["burden"] for g in games]
             tokens = [sum(p["tokens"]) for g in games for p in g["pieces"]]
             turns |= {g["turns"] for g in games}
             self.arms[a.name] = dict(arm=a, games=games, by_key={g["key"]: g for g in games}, both=both,
-                                     per_piece=per_piece, burden=float(np.mean(xs)), ci=ledger.interval(xs),
+                                     per_piece=per_piece, ci={},
                                      mean=float(np.mean(tokens)), median=float(np.median(tokens)),
                                      reached=sum(g["survived"] for g in games))
+            for k in MEASURES:                       # each game's value; the arm's mean and its 95% interval
+                xs = [g[k] for g in games]
+                self.arms[a.name][k], self.arms[a.name]["ci"][k] = float(np.mean(xs)), ledger.interval(xs)
         if not self.arms:
             raise SystemExit("no finished game in any arm")
         if len(turns) > 1:

@@ -36,8 +36,7 @@ def test_a_digest_is_what_the_journal_holds(game):
     assert d["phases"] == decisions.count(journals.records(game))
     assert sum(p["cleared"] for p in d["pieces"]) == d["lines"]
     summary = journals.summary(game)
-    ticks = sum(t.get("kind") == "tick" and not t.get("no_piece") for t in journals.records(game))
-    assert (d["score_per_piece"], d["presses_per_piece"]) == (summary["score"] / len(d["pieces"]), ticks / len(d["pieces"]))
+    assert (d["score"], d["seconds"]) == (summary["score"], summary["frames"] / 60 / len(d["pieces"]))
     for p in d["pieces"]:
         rs = store.replies(game, p["piece"])
         assert len(rs) == sum(p["replies"]) and sum(r["tokens"] for r in rs) == sum(p["tokens"])
@@ -94,6 +93,9 @@ def test_one_per_model_by_performance_and_by_cost_and_the_rail_does_not_move_the
     pick = lambda names, show: figures.one_per_model(data, names, "mean", show)
     assert pick(list(data.arms), "cost") == ["m mid", "n"] and pick(list(data.arms), "performance") == ["m max", "n"]
     assert pick(["m low", "m mid"], "performance") == ["m mid"] and pick(["m low", "m max"], "cost") == ["m max"]
+    for n, s in (("m low", 100), ("m mid", 900), ("m max", 1000), ("n", 50)):    # score: more is better
+        data.arms[n]["score"] = s
+    assert figures.one_per_model(data, list(data.arms), "mean", "performance", "score") == ["m max", "n"]
 
 
 def test_labels_of_neighbouring_points_take_different_sides():

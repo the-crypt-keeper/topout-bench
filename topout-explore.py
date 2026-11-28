@@ -25,7 +25,7 @@ from dash import ALL, ClientsideFunction, Input, Output, State, dcc, html
 from topout import store
 from topout.data import Data, add_arguments, from_arguments
 from topout.decisions import VERBS
-from topout.figures import (MUTED, NOTES, PHASE, SHOW, VERB_COLORS, burden_figure, fingerprints, game_figure, games_figure,
+from topout.figures import (MUTED, NOTES, PERF, PHASE, SHOW, VERB_COLORS, burden_figure, fingerprints, game_figure, games_figure,
                             moves_figure, moves_scale, shared, triangle_figure, triangle_scale)
 
 
@@ -42,7 +42,8 @@ MOST = 4                               # arms side by side
 
 
 class Nav:
-    """The first page's choices (which arms, which tokens), read from the address and carried by every link from it."""
+    """The first page's choices (which arms, which tokens, which performance), read from the address and carried by every link
+    from it."""
 
     def __init__(self, data: "Data", q: dict[str, str], narrow: bool = False):
         self.narrow = narrow                          # a phone-sized window: the figures are laid out for it
@@ -51,14 +52,16 @@ class Nav:
         self.names = [n for n in self.all if (n in named if "only" in q else n not in named)]
         self.stat = "median" if q.get("stat") == "median" else "mean"
         self.show = q["show"] if q.get("show") in SHOW else "ladders"
+        self.perf = q["perf"] if q.get("perf") in PERF else "burden"
 
-    def to(self, names: list[str] | None = None, stat: str | None = None, show: str | None = None, **q) -> str:
-        names, stat, show = self.names if names is None else names, stat or self.stat, show or self.show
+    def to(self, names: list[str] | None = None, stat: str | None = None, show: str | None = None, perf: str | None = None,
+           **q) -> str:
+        names, stat, show, perf = self.names if names is None else names, stat or self.stat, show or self.show, perf or self.perf
         chosen = set(names)
         gone = [n for n in self.all if n not in chosen]
         kept = ({"only": "~".join(names) or "~"} if len(names) < len(gone) else {"hide": "~".join(gone)}) if gone else {}
         return link(**q, **kept, stat=stat if stat == "median" else None,
-                    show=show if show != "ladders" else None)
+                    show=show if show != "ladders" else None, perf=perf if perf != "burden" else None)
 
 
 def nums(*pairs):
@@ -113,12 +116,12 @@ def overview(data: Data, nav: Nav):
     return [
         dcc.Link(f"Compare these {len(names)} side by side", href=nav.to(arm=names[0], vs="~".join(names[1:])), className="btn go")
         if 2 <= len(names) <= MOST else None,
-        card(NOTES["burden"][0], " ".join([NOTES["burden"][1], *(NOTES[k] for k in SHOW), "One per model is chosen among the arms "
+        card(NOTES[nav.perf][0], " ".join([NOTES[nav.perf][1], *(NOTES[k] for k in SHOW), "One per model is chosen among the arms "
              "ticked on the left. Click an arm."]),
-             html.Div([segments("show", SHOW, nav.show),
+             html.Div([segments("perf", {k: v[0] for k, v in PERF.items()}, nav.perf), segments("show", SHOW, nav.show),
                        segments("stat", {"mean": "mean tokens", "median": "median tokens"}, stat)],
                       className="ctl"),
-             graph(burden_figure(data, names, stat, nav.show, nav.narrow), id={"kind": "to-arm", "i": 0})),
+             graph(burden_figure(data, names, stat, nav.show, nav.narrow, nav.perf), id={"kind": "to-arm", "i": 0})),
         card(NOTES["games"][0], NOTES["games"][1] + " Click a game.",
              graph(games_figure(data, names, nav.narrow), id={"kind": "to-game", "i": 0})),
         card(*NOTES["decisions"],
@@ -142,7 +145,7 @@ def arm_view(data: Data, nav: Nav, name: str, vs: list[str]):
                            href=nav.to(arm=n, game=g["key"])) for i, g in enumerate(a["games"])]
         return boards, graph(triangle_figure(a["games"], tri_scale, ends=False, narrow=nav.narrow), id={"kind": "triangle", "i": j}), \
             graph(moves_figure(a["games"], scale, nav.narrow)), \
-            nums(("burden", f"{a['burden']:.2f}"), ("95% interval", f"{a['ci'][0]:.2f} to {a['ci'][1]:.2f}"),
+            nums(("burden", f"{a['burden']:.2f}"), ("95% interval", f"{a['ci']['burden'][0]:.2f} to {a['ci']['burden'][1]:.2f}"),
                  ("tokens per piece, mean", f"{a['mean']:,.0f}"), ("median", f"{a['median']:,.0f}"),
                  ("reached the end", f"{a['reached']} of {len(a['games'])}"))
     cols = [column(j, n, a) for j, (n, a) in enumerate(zip(names, arms))]
@@ -188,7 +191,7 @@ def game_view(data: Data, nav: Nav, name: str, key: str):
                       ("ended", "reached the end" if g["survived"] else "topped out"),
                       ("truncated replies", sum(p["truncated"] for p in g["pieces"])), ("nudges", sum(p["nudged"] for p in g["pieces"])),
                       ("lost decisions", sum(p["lost"] for p in g["pieces"])),
-                      ("score per piece", f"{g['score_per_piece']:.1f}"), ("presses per piece", f"{g['presses_per_piece']:.1f}")), className="card"),
+                      ("score", f"{g['score']:,}"), ("seconds per piece", f"{g['seconds']:.2f}")), className="card"),
         card("Tokens, and the board", "Blue planning, orange execution; crosses truncated, red triangles nudged, diamonds lost decisions. Below: dead (orange) and live (pale) rows "
              "on the board each piece spawned into. Click a piece.", dcc.Graph(id={"kind": "to-piece", "i": f"{name}|{key}"}, figure=game_figure(g, nav.narrow), config=NOBAR)),
         card("Every board", "As each piece spawned. Click one.", html.Div(boards, className="boards" + (" small" if nav.narrow else "")),
@@ -302,11 +305,11 @@ def build(data: Data) -> dash.Dash:
             return dash.no_update
         return Nav(data, q).to(arm=q["arm"], vs="~".join((value or [])[:MOST - 1]))[1:]
 
-    @app.callback(Output("url", "search", allow_duplicate=True), Input("stat", "value"), Input("show", "value"), State("url", "search"),
-                  prevent_initial_call=True)
-    def toggles(stat, show, search):
+    @app.callback(Output("url", "search", allow_duplicate=True), Input("stat", "value"), Input("show", "value"), Input("perf", "value"),
+                  State("url", "search"), prevent_initial_call=True)
+    def toggles(stat, show, perf, search):
         nav = Nav(data, query(search))
-        return dash.no_update if (nav.stat, nav.show) == (stat, show) else nav.to(stat=stat, show=show)[1:]
+        return dash.no_update if (nav.stat, nav.show, nav.perf) == (stat, show, perf) else nav.to(stat=stat, show=show, perf=perf)[1:]
 
     @app.callback(Output("url", "search", allow_duplicate=True), Input({"kind": "to-arm", "i": ALL}, "clickData"),
                   Input({"kind": "to-game", "i": ALL}, "clickData"), Input({"kind": "to-piece", "i": ALL}, "clickData"),

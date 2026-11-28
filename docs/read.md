@@ -23,8 +23,8 @@ Explorer and in `topout-plot`.
 | **truncated** | a reply cut off by its token limit. It is tried again, and every attempt counts |
 | **nudged** | a reply with no tool call; `wait` was pressed for it |
 | **lost** | a decision whose every attempt was truncated: `wait` was pressed and the piece's conversation started over |
-| **score per piece** | the game's final score over the pieces played. It rewards building for big clears |
-| **presses per piece** | buttons pressed per piece, `wait` included: how directly an arm steers |
+| **score** | the game's own, at its end. A four-line clear pays far more per line than a single |
+| **seconds per piece** | game time per piece. Thinking costs none: it is spent by presses and by gravity, and `wait` costs the most |
 | **reached the end** | all 100 pieces placed. Otherwise the game **topped out** |
 
 ## A ten minute tour
@@ -50,10 +50,14 @@ interval of the mean over the arm's games.
 
 - **full ladder** joins each ladder's arms in effort order. A line that doubles back means an effort setting
   that costs less *and* plays worse than the one below it.
-- **best performance** shows each model's lowest burden.
-- **cost frontier** shows each model's arm nearest the top left corner: no burden, at the fewest tokens of any arm. Both
-  axes are scaled 0 to 1 over every arm loaded, tokens in log, and weigh alike. It is a compromise, not the set of arms nothing beats, and it can pick an arm that plays badly and very
+- **best performance** shows each model's best arm on the chosen axis.
+- **cost frontier** shows each model's arm nearest the top left corner: the best value, at the fewest tokens of any arm. Both
+  axes are scaled 0 to 1 over every arm loaded, tokens in log, and weigh alike (for score, the top is the highest loaded). It is a compromise, not the set of arms nothing beats, and it can pick an arm that plays badly and very
   cheaply.
+
+**burden, score, seconds per piece** chooses what up means. Burden is damage; score rewards big clears and spreads the
+top apart; seconds is game time per piece, how an arm steers rather than how well it plays ([why](why.md#score-and-seconds)).
+The full ladder, best performance and cost frontier follow the choice.
 
 The rail chooses which arms are drawn. It never moves the axes or the corner.
 
