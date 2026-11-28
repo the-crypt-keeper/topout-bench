@@ -4,7 +4,7 @@ Contract. Plays: talks to one OpenAI-compatible endpoint, presses buttons, and w
 --games, OUTPUT/<i>/journal.jsonl per game) and nothing else. The journal is the record of everything that happened;
 the player computes no statistic over it: its summary holds only how the game ended, and every count, rate or
 distribution is analysis (topout-plot, topout-explore, ...). Prints live events for whoever
-watches: one progress line per press, and NUDGE: / CAPPED: / LOST: / RESET: / ERROR: lines.
+watches: one progress line per press, and NUDGE: / LOST: / ERROR: lines.
 
 The decisions are the tools: start() left() right() rotate() drop() wait(), against any OpenAI-compatible
 chat completions endpoint that parses tool calls. The game, its timing and the v1 instructions are
@@ -22,15 +22,16 @@ topout's (topout/game.py, topout/prompt.py):
 - A reply with no tool call is not asked again: wait is pressed, and the reply stays in the conversation
   followed by a user turn saying so (the only valid next message). A last-user-turn template stops
   rendering the thinking before it; that is the model's own exit (a "nudge").
-- A reply cut off by max_tokens (finish_reason "length") is not the model's decision: it is never looped
-  back and never nudged. The identical request is sent again up to CAPPED_RETRIES times; if every attempt
-  is cut off, wait is pressed (a lost decision) and the piece's trajectory is rebooted: a fresh paused
-  user turn on the board as it now is.
-- When a piece's conversation no longer fits the context, it starts over (RESET: context) on the board as it is,
-  nothing pressed. Engines say so two ways: a 400 refusing the request (SGLang, llama-server, vLLM < 0.32, and vLLM
-  when the prompt alone fills the context), or, on vLLM >= 0.32, which clamps the output budget to what the context has
-  left, a reply cut off with finish_reason "length" at prompt + completion = --context-length. Both are handled alike.
-  The engine is the only judge of fit; nothing is predicted.
+- No output cap is sent (the sampler may not carry max_tokens) and nothing is retried: a cap, a retry or a rule
+  that depends on the turn each picks which replies survive, and the replies that fit are a cherry-pick of the
+  planning distribution. The model's only wall is the context.
+- Out of room: when the model has used the context up, wait is pressed (a lost decision) and the piece's
+  conversation starts fresh on the board as it now is, on every turn alike. Engines say so two ways: a reply cut off
+  with finish_reason "length" (vLLM >= 0.32 clamps the output budget to the room left), or a 400 refusing the
+  conversation as too long (SGLang, llama-server, vLLM < 0.32, and vLLM when the prompt alone fills the context). The
+  engine is the only judge of fit; nothing is predicted. A reply cut off with room left in the context means an output
+  cap is set somewhere topout cannot see (an engine default, the weights' generation_config max_new_tokens): it is
+  played as out of room and printed as an ERROR, because it is censoring again.
 
 tetris100: the game is --max-pieces long, counted in pieces. It ends once piece --max-pieces has locked
 and its clear has played out, or at a top-out.
@@ -41,8 +42,8 @@ its first tick, "capped" records for cut-off replies, "reply" records for replie
 a "summary": how the game ended (termination, pieces, lines, score, frames). The seed and the inputs replay the game
 exactly (topout-video.py).
 
-Prints one "[pieces/max_pieces]" line per press; errors are lines containing "ERROR:". CAPPED:, LOST:,
-NUDGE: and RESET: are the model's or the engine's behaviour, measured, not errors.
+Prints one "[pieces/max_pieces]" line per press; errors are lines containing "ERROR:". LOST: and NUDGE: are the
+model's behaviour, measured, not errors.
 
 Usage:
     python topout-play.py --apibase URL/v1 --model NAME --output DIR --sampler FILE
@@ -62,8 +63,6 @@ from topout import game as tg
 from topout.calls import button_of, call_text
 from topout.parallel import fan_out
 from topout.prompt import BUTTONS, INSTRUCTIONS, NUDGE, TOOLS, state_text
-
-CAPPED_RETRIES = 3
 
 # Each engine's context-overflow refusal, read from its source: vLLM (renderers/params.py "This model's
 # maximum context length is ..."); SGLang (tokenizer_manager "... longer than the model's context length",
@@ -105,16 +104,30 @@ def play(a) -> int:
                               "board": "text", "drop_rows": tg.DROP_ROWS,
                               "conversation": "piece: one user turn (paused), then tool calls and results, thinking carried",
                               "tool_choice": "auto", "no_tool_call": "wait pressed, then a user turn: " + NUDGE,
-                              "on_length": f"not looped back; the request again up to {CAPPED_RETRIES} times, then "
-                                           "wait and the trajectory rebooted (a fresh paused user turn)",
-                              "first_turn_max_tokens": a.first_turn_max_tokens,
-                              "first_turn_retries": a.first_turn_retries,
+                              "on_length": "out of room (a reply cut off at the context, or the conversation refused "
+                                           "as too long): wait pressed and the piece's conversation starts fresh on "
+                                           "the board as it is; no output cap sent, nothing retried, every turn alike",
                               "tools": TOOLS, "context_length": a.context_length,
                               "sampler": sampler, "sampler_name": Path(a.sampler).stem}) + "\n")
-    decisions = replies = capped_streak = 0       # numbered in the live lines and the records; never summarised
+    decisions = replies = 0       # numbered in the live lines and the records; never summarised
     conv: list = []
     conv_piece, conv_last, running, nudged = None, None, False, False
-    reboot = None                 # "capped" / "context": start the piece's conversation over on the next request
+    reboot = None                 # "out of room": start the piece's conversation over on the next request
+
+    def out_of_room(rec: dict, why: str) -> None:
+        """Wait pressed for a decision the model ran out of room for (a lost decision); the next request starts the
+        piece's conversation over on the board as it is then."""
+        nonlocal decisions, tick, reboot
+        rec["frames"] = tg.apply(game, "wait", a.lag_frames, a.max_frames_per_tick)
+        rec["inputs"] = game.inputs_since(start)
+        journal.write(json.dumps(rec) + "\n")
+        journal.flush()
+        decisions += 1
+        tick += 1
+        reboot = "out of room"
+        print(f"LOST: decision {decisions}: {why}; wait pressed, a fresh conversation", flush=True)
+        print(f"[{rec['pieces']}/{a.max_pieces}] wait lines={rec['lines']} decision={decisions}", flush=True)
+
     tick = 0
     while not game.game_over:
         info = game.info()
@@ -141,11 +154,6 @@ def play(a) -> int:
         reboot = None
         conv_turn = sum(m["role"] == "assistant" for m in conv)
         body = {"model": a.model, "messages": conv, "tools": TOOLS, "tool_choice": "auto", **sampler}
-        # First turn: a fresh conversation (new piece or reboot) takes --first-turn-max-tokens with
-        # --first-turn-retries in place of CAPPED_RETRIES.
-        capped_retries = CAPPED_RETRIES
-        if conv_turn == 0 and a.first_turn_max_tokens:
-            body["max_tokens"], capped_retries = a.first_turn_max_tokens, a.first_turn_retries
         t0 = time.monotonic()
         r = session.post(url, json=body, timeout=a.timeout)
         ms = round((time.monotonic() - t0) * 1000, 1)
@@ -153,9 +161,10 @@ def play(a) -> int:
             if conv_turn == 0:       # a fresh conversation has nothing left to drop: that is broken
                 print(f"ERROR: engine refused a fresh conversation as too long: {r.text[:500]}", flush=True)
                 r.raise_for_status()
-            print(f"RESET: context at reply {replies + 1}: piece {info['pieces']} conversation ({conv_turn} "
-                  f"replies) refused by the engine as too long; a fresh conversation", flush=True)
-            reboot = "context"
+            out_of_room({"kind": "tick", "tick": tick, **game.info(), "conv_turn": conv_turn, "conv_reset": reset,
+                         "board": game.board_text(), "text": seen, "action": "wait", "parse_error": "capped",
+                         "reason": "refused", "plan": None, "call": 0, "calls": 0},
+                        f"piece {info['pieces']} conversation ({conv_turn} replies) refused by the engine as too long")
             continue
         if r.status_code >= 400:
             print(f"ERROR: engine refused the request ({r.status_code}): {r.text[:500]}", flush=True)
@@ -178,46 +187,21 @@ def play(a) -> int:
                  "max_tokens": body.get("max_tokens"),
                  "content": msg.get("content"), "reasoning": reasoning, "usage": usage, "call_ms": ms,
                  "finish_reason": resp["choices"][0].get("finish_reason"), "tool_calls": calls}
-        if reply["finish_reason"] == "length" and conv_turn > 0 and pt + ct >= a.context_length:
-            # Cut off by the context, not by max_tokens: vLLM >= 0.32 clamps the output budget to what the context has
-            # left instead of refusing the request (#57035), so a conversation that no longer fits now ends here rather
-            # than in a 400. Handled exactly as that refusal was: the cut reply is journalled, nothing is pressed, and
-            # the piece's conversation starts over (not a lost decision; the game is where it was).
-            journal.write(json.dumps({"kind": "capped", **reply, "reason": "context", "attempt": 0,
-                                      "pieces": info["pieces"]}) + "\n")
+        if reply["finish_reason"] == "length":       # out of room: not looped back, not nudged, not retried
+            reply["reason"] = "context" if pt + ct >= a.context_length else "max_tokens"
+            journal.write(json.dumps({"kind": "capped", **reply, "pieces": info["pieces"]}) + "\n")
             journal.flush()
-            print(f"RESET: context at reply {replies}: piece {info['pieces']} conversation ({conv_turn} replies) "
-                  f"filled the context ({pt} + {ct} tokens); a fresh conversation", flush=True)
-            capped_streak = 0
-            reboot = "context"
+            if reply["reason"] == "max_tokens":
+                print(f"ERROR: reply {replies} cut off at {ct} completion tokens with room left in the context "
+                      f"({pt} + {ct} < {a.context_length}): an output cap is set somewhere topout sends none (the "
+                      "engine's default, or the weights' generation_config max_new_tokens)", flush=True)
+            out_of_room({"kind": "tick", "tick": tick, **game.info(), **reply, "board": game.board_text(),
+                         "text": seen, "action": "wait", "parse_error": "capped", "plan": None, "call": 0,
+                         "calls": 0},
+                        f"reply {replies} cut off at {pt} + {ct} of {a.context_length} tokens (piece {info['pieces']})")
             continue
-        if reply["finish_reason"] == "length":       # cut off by max_tokens: not looped back, not nudged
-            reply["reason"] = "max_tokens"
-            capped_streak += 1
-            journal.write(json.dumps({"kind": "capped", **reply, "attempt": capped_streak,
-                                      "pieces": info["pieces"]}) + "\n")
-            journal.flush()
-            print(f"CAPPED: reply {replies} cut off at {ct} completion tokens (attempt {capped_streak} of "
-                  f"{capped_retries + 1}, piece {info['pieces']})", flush=True)
-            if capped_streak <= capped_retries:
-                continue                             # the identical request again
-            capped_streak = 0
-            rec = {"kind": "tick", "tick": tick, **game.info(), **reply, "board": game.board_text(), "text": seen,
-                   "action": "wait", "parse_error": "capped", "plan": None, "call": 0, "calls": 0}
-            rec["frames"] = tg.apply(game, "wait", a.lag_frames, a.max_frames_per_tick)
-            rec["inputs"] = game.inputs_since(start)
-            journal.write(json.dumps(rec) + "\n")
-            journal.flush()
-            decisions += 1
-            tick += 1
-            reboot = "capped"
-            print(f"LOST: decision {decisions}: {capped_retries + 1} attempts cut off; wait pressed, trajectory rebooted",
-                  flush=True)
-            print(f"[{rec['pieces']}/{a.max_pieces}] wait lines={rec['lines']} decision={decisions}", flush=True)
-            continue
-        capped_streak = 0
         conv_last = (pt, ct)
-        nudged = False             # only an accepted reply moves on from a nudge: a cut-off retry repeats its request
+        nudged = False             # only an accepted reply moves on from a nudge
         if not calls:              # no tool call: wait is pressed and the model is told so in a user turn
             nudged = True
             rec = {"kind": "tick", "tick": tick, **game.info(), **reply, "board": game.board_text(), "text": seen,
@@ -294,27 +278,25 @@ def main() -> int:
     p.add_argument("--model", required=True)
     p.add_argument("--output", required=True)
     p.add_argument("--sampler", required=True,
-                   help="JSON file of chat-completions sampling fields (temperature, top_p, max_tokens, chat_template_kwargs)")
+                   help="JSON file of chat-completions sampling fields (temperature, top_p, chat_template_kwargs); no "
+                        "max_tokens: topout sends no output cap")
     p.add_argument("--seed", type=int, required=True, help="deal seed (gym np_random -> NES RNG)")
     p.add_argument("--lag-frames", type=int, required=True,
                    help="minimum game frames per button: the perception lag (12 = 200 ms)")
     p.add_argument("--context-length", type=int, required=True,
-                   help="the engine's context window (max_model_len): a reply cut off at prompt + completion = this is "
-                        "a full context, not the model's cap; also checks --first-turn-max-tokens")
+                   help="the engine's context window (max_model_len): a reply cut off at prompt + completion = this "
+                        "ran out of room; cut off below it, an output cap is set somewhere (ERROR)")
     p.add_argument("--max-pieces", type=int, default=100,
                    help="tetris100: the game ends once this piece has locked (and cleared), or at a top-out")
     p.add_argument("--max-frames-per-tick", type=int, default=1200,
                    help="safety cap on the frames one press may run")
-    p.add_argument("--timeout", type=float, default=7200.0,
-                   help="per request; a stall detector, not a budget: 128k tokens at 20 tok/s is ~6400 s")
+    p.add_argument("--timeout", type=float, default=None,
+                   help="per request; a stall detector, not a budget. Default --context-length / 5 seconds: a reply "
+                        "may now run to the whole context, and one slower than 5 tok/s over all of it is stalled")
     p.add_argument("--games", type=int, default=None,
                    help="games of this seed to play in all, each under OUTPUT/<i> (default: --parallel)")
     p.add_argument("--parallel", type=int, default=1,
                    help="games playing at once against the engine; as one ends the next starts, until --games")
-    p.add_argument("--first-turn-max-tokens", type=int, default=None,
-                   help="max_tokens for a fresh conversation's first reply; with --first-turn-retries")
-    p.add_argument("--first-turn-retries", type=int, default=None,
-                   help="cut-off retries for that first reply, in place of CAPPED_RETRIES")
     a = p.parse_args()
     if a.lag_frames < 1:
         p.error("--lag-frames must be >= 1: a decision of 0 frames observes a state the game holds for no time")
@@ -328,12 +310,12 @@ def main() -> int:
         a.games = a.parallel
     if a.games < a.parallel:
         p.error(f"--games ({a.games}) must be >= --parallel ({a.parallel}): slots beyond the games would sit idle")
-    if (a.first_turn_max_tokens is None) != (a.first_turn_retries is None):
-        p.error("--first-turn-max-tokens and --first-turn-retries go together")
-    if a.first_turn_max_tokens is not None and not 0 < a.first_turn_max_tokens < a.context_length:
-        p.error("--first-turn-max-tokens must be positive and leave room for the prompt in --context-length")
-    if a.first_turn_retries is not None and a.first_turn_retries < 0:
-        p.error("--first-turn-retries must be >= 0")
+    capped = {"max_tokens", "max_completion_tokens"} & set(json.loads(Path(a.sampler).read_text()))
+    if capped:
+        p.error(f"the sampler sets {', '.join(sorted(capped))}: topout sends no output cap (a cap censors the "
+                "planning distribution)")
+    if a.timeout is None:
+        a.timeout = a.context_length / 5
     if a.games > 1:
         return fan_out(a.games, a.parallel, a.output, a.max_pieces)
     return play(a)

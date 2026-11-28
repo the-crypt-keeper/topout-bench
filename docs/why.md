@@ -26,9 +26,9 @@ shows thinking only after the last user turn from hiding it: there is one user t
 
 **100 pieces is a budget, not a goal.** It is an arbitrary number, and the headline measure barely depends on it (below).
 
-**No forcing, no fixing the model.** Where a reply has no tool call we press `wait`, say so, and count it. A reply cut off by
-its limit is tried again, and if it never fits it loses its turn. A conversation that outgrows the context starts over. These
-are recorded as behaviour, never engineered away.
+**No forcing, no fixing the model.** Where a reply has no tool call we press `wait`, say so, and count it. Nothing caps a reply and
+nothing is retried: when the model uses the context up, `wait` is pressed and the piece starts a fresh conversation on the board
+as it is, on any turn. These are recorded as behaviour, never engineered away.
 
 **One prompt.** Other instruction texts were tried in pre-repo work, on two models, and none did better. The model either knows how to
 play or does not.
@@ -79,6 +79,16 @@ the triangle readable. It returns as motion, or on one game's own page.
 **Pooling a piece's replies.** Planning and execution are different populations; their median lengths differ by anything from several-fold to a hundred-fold. Their average
 describes no reply. MiMo's pooled truncation rate looked moderate; it was a large share of planning replies and almost none of
 execution.
+
+**A token cap, retries and a special first turn.** Until 2026-11-28 every reply was capped, a reply cut off was sent again up
+to three times, and a fresh conversation's first reply could take its own cap and retries. Each of those decides which replies
+survive, so what we kept was the part of the planning distribution that fit. For most arms the cap was almost never touched.
+For an arm whose planning runs long, the kept replies were a cherry-pick, and its play, its tokens and its decisions were all
+measured inside it: somewhere between a little wrong and nonsense, depending on how much of the distribution sat past the cap.
+It stayed invisible until an arm's planning median was the cap itself. Now nothing is capped and nothing retried, and the only
+wall is the context. A cut with room left means a cap is set somewhere out of sight (an engine default, a model's
+generation_config) and is an `ERROR`. Older runs keep their rule (the run record's `on_length` says which), and an arm whose
+planning truncation under it is more than a trace is rerun rather than read.
 
 **Counting faults.** A conduct report (capped, refused, stray arguments) read "everything was fine" on arm after arm. Faults
 are found when bringing a model up. What tells models apart is *behaviour*: how many calls per reply, which buttons, whether
@@ -140,14 +150,15 @@ huge one is the point.
   halves facing each other shows it.
 - **Shape for tokens, one scale for calls.** One extreme arm flattened every other when tokens shared a scale.
 - **Buttons as two strips.** They were mirrored bars first; stacked strips show the mix at a glance.
-- **Replies per piece is not split.** A piece has replies; a phase does not. Planning is almost always exactly 1, except where
-  truncated plans are retried.
+- **Replies per piece is not split.** A piece has replies; a phase does not. Planning is almost always exactly 1 (in older runs,
+  more where truncated plans were retried).
 - **Truncated and nudged are part of the profile**, so they are columns. "Start alone" was too, and was dropped: the buttons
   strip already shows it.
-- **Lost is a column too, a share of decisions, not replies.** A truncated request is sent again, so truncated alone says how
-  often an arm was cut off, not what that cost it: an arm can be cut off on most of its plans and still decide nearly every
-  piece on a retry. Lost counts the decisions where every attempt was cut off and the driver pressed `wait`. A lost decision is
-  not a reply (its tick repeats the last attempt), so its denominator is the phase's decisions: accepted replies plus lost.
+- **Lost is a column too, a share of decisions, not replies.** A lost decision is one the model ran out of room for: `wait`
+  pressed and a fresh conversation. It is not a reply (its tick repeats the cut reply, or there was none when the conversation
+  was refused as too long), so its denominator is the phase's decisions: accepted replies plus lost. In older runs a truncated
+  request was sent again, so truncated alone said how often an arm was cut off, not what that cost it, and lost counted the
+  decisions where every attempt was cut off.
 
 ## Score and seconds
 

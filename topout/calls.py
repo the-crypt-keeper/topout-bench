@@ -35,6 +35,6 @@ def call_text(call: dict) -> str:
 
 def is_reply(rec: dict) -> bool:
     """One record per reply the engine returned: a `capped` record (cut off), a nudge's tick, a reply's first pressed
-    tick, or a `reply` record (pressed nothing). A lost decision's tick repeats the last capped attempt's reply, which
-    its `capped` record already holds, so it is not one."""
+    tick, or a `reply` record (pressed nothing). A lost decision's tick repeats the cut reply, which its `capped` record
+    already holds, so it is not one (a conversation refused as too long has no reply at all)."""
     return "usage" in rec and "conv_turn" in rec and rec.get("parse_error") != "capped"

@@ -40,7 +40,7 @@ NOTES = {
     "cost": "Cost frontier: each model's arm nearest the top left corner, performance and tokens (log) weighing alike.",
     "games": ("Every game", "Squares reached the end, circles topped out, the dash is the mean."),
     "decisions": ("How each arm decides", "Blue, up: planning replies. Orange, down: execution replies. Black: truncated. Each is a share of its "
-                  "own phase; lost, of its decisions (every attempt truncated, wait pressed). Tokens are scaled to each half's tallest bar, calls to one scale for all arms drawn."),
+                  "own phase; lost, of its decisions (out of room, or in older runs every capped attempt truncated; wait pressed). Tokens are scaled to each half's tallest bar, calls to one scale for all arms drawn."),
     "triangle": ("The triangle", "Boards spawned, by live and dead rows (log colour, share of the arm's pieces)."),
     "moves": ("Moves", "Each placement: lines cleared against sealed cells added. Numbers: the column's mean and count."),
 }

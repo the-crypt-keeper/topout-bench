@@ -25,7 +25,7 @@ Required:
 | `--sampler` | a JSON file of chat-completions fields sent with every request. The file's name is the arm's sampler name |
 | `--seed` | seeds the deal. It fixes only the first 2 or 3 pieces; after that the deal follows the frame count, so games of one seed differ |
 | `--lag-frames` | the least game time a button costs. 12 is 200 ms |
-| `--context-length` | the engine's context window. It must be the true one: it tells a full context from a token cap |
+| `--context-length` | the engine's context window. It must be the true one: a reply cut off below it means an output cap is set somewhere, and that is an `ERROR` |
 
 Useful:
 
@@ -33,26 +33,26 @@ Useful:
 |---|---|
 | `--games N --parallel P` | N games, at most P at once; as one ends the next starts |
 | `--max-pieces` | 100 by default. Every analysis needs one value across all arms |
-| `--first-turn-max-tokens N --first-turn-retries R` | a different cap for a piece's first reply |
 
 A sampler file:
 
-    {"temperature": 1.0, "top_p": 0.95, "max_tokens": 49152,
+    {"temperature": 1.0, "top_p": 0.95,
      "chat_template_kwargs": {"enable_thinking": true, "preserve_thinking": true, "reasoning_effort": "high"}}
+
+No `max_tokens`: the player refuses a sampler that sets one. A cap censors the planning distribution ([why](why.md#what-failed-and-how-we-could-tell)),
+so the model's only wall is the context.
 
 Two things make or break a run. **The template must keep the model's thinking across tool results**: the player checks
 that the prompt grows and prints `ERROR: history not carried` when it does not. **The engine must parse tool calls**
 into `tool_calls`: try one game first.
 
-Live lines: `[12/100]` is the piece in play. `NUDGE:`, `CAPPED:`, `LOST:` and `RESET:` are the model's or engine's
-behaviour, recorded and measured. `ERROR:` is something broken.
+Live lines: `[12/100]` is the piece in play. `NUDGE:` and `LOST:` are the model's behaviour, recorded and measured.
+`ERROR:` is something broken.
 
 | line | what happened |
 |---|---|
 | `NUDGE` | a reply with no tool call. `wait` is pressed, and a user turn says so |
-| `CAPPED` | a reply cut off by `max_tokens`. The same request is sent again, up to 3 more times |
-| `LOST` | every attempt was cut off. `wait` is pressed and the piece's conversation starts over |
-| `RESET` | the piece's conversation no longer fits the context. It starts over on the board as it is |
+| `LOST` | the model ran out of room: a reply cut off at the context, or the conversation refused as too long. `wait` is pressed and the piece's conversation starts over on the board as it is. Nothing is retried, on any turn |
 
 ## What a journal holds
 

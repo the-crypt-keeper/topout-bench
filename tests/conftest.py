@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 def fake_engine():
     """Yield a function that configures the engine and returns its base URL; shut down at teardown."""
     state = {"rng": random.Random(0), "length_rate": 0.0, "no_call_rate": 0.0, "context": None, "clamp": False,
-             "served": 0, "thinking": "kept"}
+             "served": 0, "thinking": "kept", "cap": None}
 
     class H(BaseHTTPRequestHandler):
         def do_POST(self):
@@ -32,7 +32,8 @@ def fake_engine():
                 refused = fe.refusal(body, state["context"])
                 status, payload = (400, refused) if refused else (200, None)
             if payload is None:
-                payload = fe.reply(body, state["rng"], state["length_rate"], state["no_call_rate"], state["thinking"])
+                payload = fe.reply(body, state["rng"], state["length_rate"], state["no_call_rate"], state["thinking"],
+                                   state["context"] or 100000, state["cap"])
             if status == 200:
                 state["served"] += 1                         # a reply returned: the oracle for counting replies
             data = json.dumps(payload).encode()
@@ -50,9 +51,9 @@ def fake_engine():
     thread.start()
 
     def configure(length_rate: float = 0.0, seed: int = 0, context: int | None = None,
-                  no_call_rate: float = 0.0, clamp: bool = False, thinking: str = "kept") -> str:
+                  no_call_rate: float = 0.0, clamp: bool = False, thinking: str = "kept", cap: int | None = None) -> str:
         state.update(rng=random.Random(seed), length_rate=length_rate, context=context, no_call_rate=no_call_rate,
-                     clamp=clamp, served=0, thinking=thinking)
+                     clamp=clamp, served=0, thinking=thinking, cap=cap)
         return f"http://127.0.0.1:{server.server_address[1]}/v1"
 
     configure.served = lambda: state["served"]
@@ -63,21 +64,21 @@ def fake_engine():
 
 def counts(rows: list[dict]) -> dict[str, int]:
     """The harness's interventions, read off the journal's records: a reply with no tool call (nudge), a reply cut off
-    by max_tokens (capped; a cut at the context is a reset), a decision every attempt of which was cut off (lost), and
-    a fresh conversation because the context was full (reset)."""
-    from topout.calls import is_reply
+    (cut; hidden: cut with room left in the context, an output cap set somewhere), a decision the model ran out of room
+    for (lost: wait pressed; refused: the conversation refused as too long, no reply)."""
     return {"nudges": sum(1 for x in rows if x.get("parse_error") == "no tool call"),
-            "capped": sum(1 for x in rows if x.get("kind") == "capped" and x.get("reason") != "context"),
+            "cut": sum(1 for x in rows if x.get("kind") == "capped"),
+            "hidden": sum(1 for x in rows if x.get("kind") == "capped" and x.get("reason") == "max_tokens"),
             "lost": sum(1 for x in rows if x.get("parse_error") == "capped"),
-            "resets": sum(1 for x in rows if is_reply(x) and x.get("conv_reset") == "context")}
+            "refused": sum(1 for x in rows if x.get("parse_error") == "capped" and x.get("reason") == "refused")}
 
 
-def play(apibase: str, out: Path, extra: list[str] = (), pieces: int = 3, max_tokens: int = 100,
-         context_length: int = 100000):
+def play(apibase: str, out: Path, extra: list[str] = (), pieces: int = 3, context_length: int = 100000,
+         sampler_fields: dict | None = None):
     """topout-play.py as a driver would run it (--context-length is the engine's max_model_len, as the Topout driver
     passes seq_max); returns the process and the journal's records."""
     sampler = out.parent / f"{out.name}-sampler.json"
-    sampler.write_text(json.dumps({"max_tokens": max_tokens}))
+    sampler.write_text(json.dumps(sampler_fields or {}))
     argv = [sys.executable, str(ROOT / "topout-play.py"), *extra, "--apibase", apibase, "--model", "fake",
             "--output", str(out), "--sampler", str(sampler), "--seed", "1", "--lag-frames", "12",
             "--context-length", str(context_length), "--max-pieces", str(pieces)]

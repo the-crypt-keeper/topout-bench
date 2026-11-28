@@ -2,9 +2,9 @@
 
 POST /v1/chat/completions answers at once with one tool call: start() first in a piece's conversation,
 then a random verb. usage counts the prompt by characters / 4 so the player's carry checks have numbers
-to read. length_rate cuts a share of replies off at max_tokens (finish_reason "length"); no_call_rate
-answers a share with no tool call; context refuses a request whose prompt + max_tokens passes it, in
-vLLM's words. thinking picks how the prompt counts the conversation's thinking: "kept" (every message as sent),
+to read. length_rate makes a share of replies run away until the context has no room left (finish_reason "length"
+at prompt + completion = context), or until cap when one is set (an output cap topout cannot see); no_call_rate
+answers a share with no tool call; context refuses a conversation that no longer fits, in vLLM's words. thinking picks how the prompt counts the conversation's thinking: "kept" (every message as sent),
 "last_user" (a template that renders thinking only after the last user turn, so a nudge's user turn drops the piece's
 earlier thinking and the prompt shrinks; replies then think at length so the drop shows), or "forget" (an engine that
 renders only the first message: history lost). It plays nothing well and measures nothing about a model: a harness
@@ -31,11 +31,11 @@ def prompt_tokens(body: dict, thinking: str = "kept") -> int:
 
 
 def refusal(body: dict, context: int | None) -> dict | None:
-    """vLLM's 400 when prompt + max_tokens passes the context, or None."""
+    """vLLM < 0.32's 400 when prompt + max_tokens passes the context (no max_tokens: the prompt alone), or None."""
     if not context:
         return None
     prompt = sum(len(json.dumps(m)) for m in body.get("messages", [])) // 4
-    out = body.get("max_tokens") or 1024
+    out = body.get("max_tokens") or 0
     if prompt + out <= context:
         return None
     return {"error": {"message": f"This model's maximum context length is {context} tokens. However, you "
@@ -48,15 +48,16 @@ def refusal(body: dict, context: int | None) -> dict | None:
 def clamped(body: dict, context: int) -> tuple[int, dict] | None:
     """vLLM >= 0.32 (#57035): a prompt that alone passes the context is still a 400; a prompt that fits but leaves less
     than max_tokens of room is not refused: the output budget is clamped to the room left, and this fake spends all of
-    it, so the reply is cut off with finish_reason "length" at prompt + completion = context. None when it fits."""
+    it, so the reply is cut off with finish_reason "length" at prompt + completion = context. With no max_tokens the
+    budget is the room left anyway, and a reply runs out of it only by running away (reply). None when it fits."""
     prompt = sum(len(json.dumps(m)) for m in body.get("messages", [])) // 4
     if prompt > context:
         return 400, {"error": {"message": f"This model's maximum context length is {context} tokens. However, your "
                                           f"prompt contains {prompt} input tokens, which exceeds this limit even "
                                           f"without any output tokens. Please reduce the length of the input prompt.",
                                "type": "BadRequestError", "param": "input_tokens", "code": 400}}
-    out = body.get("max_tokens") or 1024
-    if prompt + out <= context:
+    out = body.get("max_tokens")
+    if out is None or prompt + out <= context:
         return None
     room = context - prompt
     return 200, {"id": "fake", "object": "chat.completion", "model": body.get("model"),
@@ -67,15 +68,16 @@ def clamped(body: dict, context: int) -> tuple[int, dict] | None:
 
 
 def reply(body: dict, rng: random.Random, length_rate: float = 0.0, no_call_rate: float = 0.0,
-          thinking: str = "kept") -> dict:
+          thinking: str = "kept", context: int = 100000, cap: int | None = None) -> dict:
     prompt = prompt_tokens(body, thinking)
-    if rng.random() < length_rate:      # a reply cut off by max_tokens: thinking only, no answer
-        cap = body.get("max_tokens") or 1024
+    room = context - prompt
+    if rng.random() < length_rate or room < 8:      # a runaway (or no room for even a short reply): thinking only
+        out = min(room, cap or room, body.get("max_tokens") or room)
         return {"id": "fake", "object": "chat.completion", "model": body.get("model"),
                 "choices": [{"index": 0, "message": {"role": "assistant", "content": None,
                                                      "reasoning_content": "fake runaway"},
                              "finish_reason": "length"}],
-                "usage": {"prompt_tokens": prompt, "completion_tokens": cap, "total_tokens": prompt + cap}}
+                "usage": {"prompt_tokens": prompt, "completion_tokens": out, "total_tokens": prompt + out}}
     msg: dict = {"role": "assistant", "content": None,
                  "reasoning_content": LONG_THINKING if thinking == "last_user" else "fake"}
     finish = "stop"

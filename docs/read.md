@@ -14,15 +14,15 @@ Explorer and in `topout-plot`.
 | **arm** | games played the same way: one model, one sampler, one effort |
 | **ladder** | a model's arms in effort order. One model can have two (Inkling with and without a token budget) |
 | **piece** | one tetromino, one conversation. A game is up to 100 |
-| **planning reply** | a piece's first reply (or a retry of it, or the first after a restart). This is where the thinking is |
+| **planning reply** | a piece's first reply, or the first after a restart (in older runs, also a retry of it). This is where the thinking is |
 | **execution reply** | every later reply for that piece: mostly pressing buttons |
 | **sealed cell** | an empty cell nothing can reach until what covers it clears. Drawn orange on boards |
 | **dead row** | a row holding a sealed cell. It cannot complete until dug out |
 | **live row** | any other row of the stack: still completable |
 | **burden** | dead rows averaged over all 100 turns of a game. A turn after the game ended counts as 20. 0 is perfect, 20 is worst |
-| **truncated** | a reply cut off by its token limit. It is tried again, and every attempt counts |
+| **truncated** | a reply cut off because the model ran out of room. In runs before 2026-11-28, cut off by a token cap and tried again, every attempt counting |
 | **nudged** | a reply with no tool call; `wait` was pressed for it |
-| **lost** | a decision whose every attempt was truncated: `wait` was pressed and the piece's conversation started over |
+| **lost** | a decision the model ran out of room for (in older runs, one whose every capped attempt was truncated): `wait` was pressed and the piece's conversation started over |
 | **score** | the game's own, at its end. A four-line clear pays far more per line than a single |
 | **seconds per piece** | game time per piece. Thinking costs none: it is spent by presses and by gravity, and `wait` costs the most |
 | **reached the end** | all 100 pieces placed. Otherwise the game **topped out** |
@@ -90,7 +90,7 @@ added together; each is a share of its own phase.
 | buttons | two strips: planning over execution. Green start, amber left, pink right, dark green rotate, purple drop, red wait |
 | replies / piece | both phases together: it is a property of the piece |
 | truncated, nudged | shares of that phase's replies, planning over execution |
-| lost | share of that phase's decisions (accepted replies and lost ones) where every attempt was truncated |
+| lost | share of that phase's decisions (accepted replies and lost ones) the model ran out of room for (older runs: every attempt truncated) |
 
 What to look for, with examples above:
 
@@ -100,7 +100,7 @@ What to look for, with examples above:
   nearly all green) and steer afterwards. Gemma sends the whole plan in one reply, then mostly `drop`s.
 - **One button at a time or bundled.** A single tall bar at 1 call, or a spread to 6+.
 - **Waiting.** A wide `wait` segment in the execution strip: Inkling has one at every effort.
-- **The cap.** A black bar at the right is the sampler's token limit shaping the arm; MiMo plans against it constantly. Compare Inkling max with 40k max: the tail moves in from the cap and the rest of the fingerprint stays.
+- **The cap, in runs before 2026-11-28.** A black bar at the right is the sampler's token limit shaping the arm, and where an arm presses against it its planning was censored ([why](why.md#what-failed-and-how-we-could-tell)); MiMo plans against it constantly. Compare Inkling max with 40k max: the tail moves in from the cap and the rest of the fingerprint stays.
 
 ## The triangle
 

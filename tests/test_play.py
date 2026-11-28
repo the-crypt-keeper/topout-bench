@@ -14,32 +14,34 @@ def test_plays_to_the_piece_cap_and_records_v1(fake_engine, tmp_path):
     run = rows[0]
     assert (run["kind"], run["mode"], run["decision"], run["prompt"], run["protocol"]) == \
         ("run", "tetris-tool", "verbs", "v1", "tetris-v3")
+    assert "first_turn_max_tokens" not in run and "max_tokens" not in run["sampler"]
     assert rows[-1] == {"kind": "summary", "termination": "max_pieces", "game_over": False, "pieces": 3,
                         "lines": rows[-1]["lines"], "score": rows[-1]["score"], "frames": rows[-1]["frames"]}
     assert "ERROR" not in r.stdout
 
 
-def test_length_is_retried_never_looped_back_then_rebooted(fake_engine, tmp_path):
-    """finish_reason length: not looped back, not nudged; the identical request up to CAPPED_RETRIES more
-    times; if all are cut off, wait is pressed (LOST:) and the trajectory reboots (a fresh conversation).
-    Neither CAPPED nor LOST is an ERROR."""
+def test_out_of_room_presses_wait_and_starts_fresh_never_retried(fake_engine, tmp_path):
+    """A reply that runs until the context has no room left: journalled as cut off (reason "context"), never looped back,
+    never nudged, never retried. Wait is pressed (LOST:) and the next request is a fresh conversation on the board as it
+    is, on whatever turn it happened. LOST is not an ERROR."""
     r, rows = play(fake_engine(length_rate=0.6, seed=0), tmp_path / "g", pieces=4)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
     n = counts(rows)
-    assert n["capped"] > 0 and n["lost"] > 0, n
+    assert n["cut"] > 0 and n["lost"] == n["cut"] and n["hidden"] == 0, n
     assert n["nudges"] == 0                             # a cut-off reply is never treated as no-tool-call
-    assert "ERROR" not in r.stdout
-    assert r.stdout.count("CAPPED:") == n["capped"]
+    assert "ERROR" not in r.stdout and "CAPPED:" not in r.stdout and "RESET:" not in r.stdout
     assert r.stdout.count("LOST:") == n["lost"]
-    capped = [x for x in rows if x.get("kind") == "capped"]
-    assert max(x["attempt"] for x in capped) == 4       # 1 + CAPPED_RETRIES
-    for a, b in zip(rows, rows[1:]):                   # a retry is the identical request: the conversation does not grow
-        if a.get("kind") == "capped" and b.get("kind") == "capped":
-            assert b["conv_turn"] == a["conv_turn"]
-    for i, x in enumerate(rows):                       # every lost decision reboots the trajectory
-        if x.get("parse_error") == "capped":
-            nxt = next(y for y in rows[i + 1:] if "conv_turn" in y)
-            assert nxt["conv_turn"] == 0 and nxt.get("conv_reset") in ("capped", "new piece"), nxt
+    cut = [x for x in rows if x.get("kind") == "capped"]
+    assert all(x["usage"]["prompt_tokens"] + x["usage"]["completion_tokens"] == 100000 for x in cut)
+    assert all("attempt" not in x for x in cut)
+    assert {x["conv_turn"] > 0 for x in cut} == {True, False}   # both turns played, and handled alike
+    for i, x in enumerate(rows):
+        if x.get("kind") == "capped":                  # never retried: the wait for it comes next
+            assert rows[i + 1].get("parse_error") == "capped" and rows[i + 1]["action"] == "wait", rows[i + 1]
+        if x.get("parse_error") == "capped":           # every lost decision starts a fresh conversation
+            nxt = next((y for y in rows[i + 1:] if "conv_turn" in y), None)
+            if nxt is not None:
+                assert nxt["conv_turn"] == 0 and nxt.get("conv_reset") in ("out of room", "new piece"), nxt
 
 
 def test_no_tool_call_presses_wait_then_a_user_turn(fake_engine, tmp_path):
@@ -54,24 +56,14 @@ def test_no_tool_call_presses_wait_then_a_user_turn(fake_engine, tmp_path):
     assert r.stdout.count("NUDGE:") == n["nudges"] and "ERROR" not in r.stdout
 
 
-def test_retry_after_a_nudge_is_not_lost_history(fake_engine, tmp_path):
+def test_a_nudge_under_a_last_user_template_is_not_lost_history(fake_engine, tmp_path):
     """A last-user-turn template drops the piece's thinking at a nudge's user turn, so the next prompt shrinks: the
-    model's own exit, not lost history. When that next reply is cut off, its retry is the identical request and still
-    follows the nudge (1728 game 8, reply 190, logged ERROR: history not carried)."""
-    found = False
-    for seed in range(40):
-        r, rows = play(fake_engine(no_call_rate=0.5, length_rate=0.5, seed=seed, thinking="last_user"),
+    model's own exit, not lost history (1728 game 8, reply 190, once logged ERROR: history not carried)."""
+    for seed in range(10):
+        r, rows = play(fake_engine(no_call_rate=0.5, length_rate=0.2, seed=seed, thinking="last_user"),
                        tmp_path / f"g{seed}", pieces=4)
         assert r.returncode == 0, r.stdout[-2000:]
         assert "history not carried" not in r.stdout, (seed, r.stdout[-3000:])
-        replies = [x for x in rows if "usage" in x and "conv_turn" in x]
-        for a, b, c in zip(replies, replies[1:], replies[2:]):
-            if (a.get("parse_error") == "no tool call" and b.get("kind") == "capped" and c["conv_turn"] == b["conv_turn"]
-                    and b["carry_check"]["grew"] < 0):
-                found = True
-        if found:
-            break
-    assert found, "no nudge -> shrunk prompt -> capped -> retry sequence was played"
 
 
 def test_lost_history_is_an_error(fake_engine, tmp_path):
@@ -83,7 +75,7 @@ def test_lost_history_is_an_error(fake_engine, tmp_path):
 def test_parallel_counts_each_game_when_it_exits(fake_engine, tmp_path):
     """--parallel: every game reports its exit, and the last progress line counts all of them."""
     sampler = tmp_path / "s.json"
-    sampler.write_text('{"max_tokens": 100}')
+    sampler.write_text('{"temperature": 1.0}')
     argv = [sys.executable, str(ROOT / "topout-play.py"), "--apibase", fake_engine(), "--model", "fake",
             "--output", str(tmp_path / "g"), "--sampler", str(sampler), "--seed", "1", "--lag-frames", "12",
             "--context-length", "100000", "--max-pieces", "2", "--parallel", "3"]
@@ -98,7 +90,7 @@ def test_parallel_counts_each_game_when_it_exits(fake_engine, tmp_path):
 def test_games_beyond_parallel_queue_and_all_play(fake_engine, tmp_path):
     """--games 5 --parallel 2: never more than 2 games running, each next game starting as one ends, all 5 played."""
     sampler = tmp_path / "s.json"
-    sampler.write_text('{"max_tokens": 100}')
+    sampler.write_text('{"temperature": 1.0}')
     argv = [sys.executable, str(ROOT / "topout-play.py"), "--apibase", fake_engine(), "--model", "fake",
             "--output", str(tmp_path / "g"), "--sampler", str(sampler), "--seed", "1", "--lag-frames", "12",
             "--context-length", "100000", "--max-pieces", "2", "--games", "5", "--parallel", "2"]
@@ -127,54 +119,51 @@ def test_games_below_parallel_is_refused(tmp_path):
     assert r.returncode != 0 and "--games (2) must be >= --parallel (3)" in r.stderr
 
 
-def test_first_turn_takes_its_own_cap_and_retries(fake_engine, tmp_path):
-    """--first-turn-max-tokens / --first-turn-retries: a request on a fresh conversation (conv_turn 0) is sent
-    with the first-turn cap and given up after 1 + first-turn-retries attempts; every later turn keeps the
-    sampler's cap. Without the flags nothing changes."""
-    first = ["--first-turn-max-tokens", "200", "--first-turn-retries", "1"]
-    r, rows = play(fake_engine(length_rate=0.6, seed=0), tmp_path / "g", first, pieces=4)
-    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
-    assert rows[0]["first_turn_max_tokens"] == 200 and rows[0]["first_turn_retries"] == 1
-    sent = [x for x in rows if "conv_turn" in x and "max_tokens" in x]
-    assert any(x["conv_turn"] == 0 for x in sent) and any(x["conv_turn"] > 0 for x in sent)
-    for x in sent:
-        assert x["max_tokens"] == (200 if x["conv_turn"] == 0 else 100), x
-    capped = [x for x in rows if x.get("kind") == "capped"]
-    assert all(x["attempt"] <= 2 for x in capped if x["conv_turn"] == 0)
-    r0, rows0 = play(fake_engine(length_rate=0.6, seed=0), tmp_path / "g0", pieces=2)
-    assert r0.returncode == 0
-    assert rows0[0]["first_turn_max_tokens"] is None
-    assert all(x["max_tokens"] == 100 for x in rows0 if "conv_turn" in x and "max_tokens" in x)
+def test_a_sampler_with_an_output_cap_is_refused(tmp_path):
+    """topout sends no output cap: a sampler carrying max_tokens or max_completion_tokens is refused before anything
+    plays, because a cap censors the planning distribution."""
+    for field in ("max_tokens", "max_completion_tokens"):
+        sampler = tmp_path / f"{field}.json"
+        sampler.write_text(json.dumps({field: 49152, "temperature": 1.0}))
+        r = subprocess.run([sys.executable, str(ROOT / "topout-play.py"), "--apibase", "http://x/v1", "--model", "fake",
+                            "--output", str(tmp_path / field), "--sampler", str(sampler), "--seed", "1",
+                            "--lag-frames", "12", "--context-length", "100000"],
+                           capture_output=True, text=True, timeout=60, cwd=ROOT)
+        assert r.returncode != 0 and f"the sampler sets {field}" in r.stderr, r.stderr
+        assert not (tmp_path / field / "journal.jsonl").exists()
 
 
-def test_context_full_reply_resets_the_conversation(fake_engine, tmp_path):
-    """vLLM >= 0.32 clamps the output budget to the room left: a conversation that no longer fits comes back as a reply
-    cut off at prompt + completion = context, not as a 400. That is a full context, handled as the refusal is: journalled
-    as capped with reason "context", RESET: context, a fresh conversation, nothing pressed, not a lost decision."""
-    r, rows = play(fake_engine(context=3000, clamp=True), tmp_path / "g", pieces=4, context_length=3000)
+def test_a_cut_with_room_left_is_an_output_cap_and_an_error(fake_engine, tmp_path):
+    """A reply cut off with room left in the context means an output cap is set somewhere topout cannot see (an engine
+    default, the weights' generation_config max_new_tokens). It is played as out of room, and each one is an ERROR,
+    because it is censoring again."""
+    r, rows = play(fake_engine(length_rate=0.6, seed=0, cap=500), tmp_path / "g", pieces=4)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
-    assert "ERROR" not in r.stdout and "LOST:" not in r.stdout and "CAPPED:" not in r.stdout
-    full = [x for x in rows if x.get("kind") == "capped" and x.get("reason") == "context"]
-    assert full and r.stdout.count("RESET: context") == len(full)
-    assert all(x["usage"]["prompt_tokens"] + x["usage"]["completion_tokens"] == 3000 for x in full)
     n = counts(rows)
-    assert n["capped"] == 0 and n["lost"] == 0 and n["resets"] == len(full), n
-    assert not any(x.get("parse_error") == "capped" for x in rows)     # no wait pressed for it
-    for i, x in enumerate(rows):                                      # the next request is a fresh conversation
-        if x.get("kind") == "capped" and x.get("reason") == "context":
-            nxt = next(y for y in rows[i + 1:] if "conv_turn" in y)
-            assert nxt["conv_turn"] == 0 and nxt.get("conv_reset") == "context", nxt
+    assert n["hidden"] == n["cut"] > 0 and n["lost"] == n["cut"], n
+    assert r.stdout.count("an output cap is set somewhere") == n["hidden"]
+    assert all(x["usage"]["completion_tokens"] == 500 for x in rows if x.get("kind") == "capped")
 
 
-def test_turn_cap_is_still_a_cap_on_a_clamping_engine(fake_engine, tmp_path):
-    """A reply cut off by its own max_tokens, with room left in the context, is the model's cap (reason max_tokens):
-    retried, then lost and rebooted, never a context reset."""
-    r, rows = play(fake_engine(length_rate=0.6, seed=0, context=100000, clamp=True), tmp_path / "g", pieces=4)
-    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
-    capped = [x for x in rows if x.get("kind") == "capped"]
-    assert capped and all(x["reason"] == "max_tokens" for x in capped)
-    assert "RESET: context" not in r.stdout
-    assert counts(rows)["capped"] == len(capped)
+def test_conversation_filling_the_context_is_out_of_room(fake_engine, tmp_path):
+    """A piece's conversation that grows until the engine refuses it as too long (the 400 of SGLang, llama-server,
+    vLLM < 0.32, and vLLM when the prompt alone fills the context) is out of room like a cut reply: wait pressed, a fresh
+    conversation. Nothing is predicted; the engine judges fit."""
+    for clamp in (False, True):
+        r, rows = play(fake_engine(context=3000, clamp=clamp), tmp_path / f"g{clamp}", pieces=4, context_length=3000)
+        assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+        assert "ERROR" not in r.stdout and "RESET:" not in r.stdout
+        n = counts(rows)
+        assert n["lost"] > 0 and n["hidden"] == 0, n
+        assert r.stdout.count("LOST:") == n["lost"]
+        for i, x in enumerate(rows):
+            if x.get("parse_error") == "capped":
+                assert x["action"] == "wait"
+                nxt = next((y for y in rows[i + 1:] if "conv_turn" in y), None)
+                if nxt is not None:
+                    assert nxt["conv_turn"] == 0 and nxt.get("conv_reset") in ("out of room", "new piece"), nxt
+    r0, rows0 = play(fake_engine(), tmp_path / "g0", pieces=4)
+    assert r0.returncode == 0 and "LOST:" not in r0.stdout and counts(rows0)["lost"] == 0
 
 
 def test_context_overflow_matches_vllm_033_refusals():
@@ -194,17 +183,3 @@ def test_context_overflow_matches_vllm_033_refusals():
         r.status_code = 400
         r._content = json.dumps({"error": {"message": message, "type": "BadRequestError", "code": 400}}).encode()
         assert tp.context_overflow(r), message
-
-
-def test_engine_overflow_refusal_resets_the_conversation(fake_engine, tmp_path):
-    """The engine judges fit: its context-overflow 400 starts the piece's conversation over (RESET: context,
-    conv_reset "context", the next request a fresh conversation) instead of crashing. Nothing is predicted."""
-    r, rows = play(fake_engine(context=3000), tmp_path / "g", pieces=4)
-    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
-    assert "ERROR" not in r.stdout
-    resets = [x for x in rows if x.get("conv_reset") == "context"]
-    assert resets and r.stdout.count("RESET: context") >= len(resets) > 0
-    assert all(x["conv_turn"] == 0 for x in resets)
-    r0, rows0 = play(fake_engine(), tmp_path / "g0", pieces=4)
-    assert r0.returncode == 0 and "RESET:" not in r0.stdout
-    assert not any(x.get("conv_reset") == "context" for x in rows0)
