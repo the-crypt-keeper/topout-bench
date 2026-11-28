@@ -1,6 +1,6 @@
 """topout-publish: put finished games into a results dataset on the Hugging Face Hub, one gzipped journal per game.
 
-    python topout-publish.py [RUN_DIR ...] [--repo USER/NAME] [--local DIR] [--push]
+    python topout-publish.py [RUN_DIR ...] [--repo USER/NAME] [--local DIR] [--push] [--replace]
     python topout-publish.py --sync [--repo USER/NAME] [--local DIR]
 
 Contract. Reads every journal.jsonl under each RUN_DIR; writes LOCAL/<model>/<sampler_name>/<id>.jsonl.gz for each
@@ -9,14 +9,23 @@ Games still running (or that never wrote a line) are skipped and counted. Withou
 
 --sync is the download: LOCAL is brought up to the repo's current revision (every game, and the index as in Index below)
 and nothing else happens. It takes no RUN_DIR, stages nothing, commits nothing and needs no token for a public repo. It
-is the way to get the dataset, and to bring a local copy up to date before staging into it.
+is the way to get the dataset, and to bring a local copy up to date before staging into it. LOCAL's games become exactly
+the repo's: a game file the revision does not hold (removed from the repo by a replace, or staged here and never pushed)
+is deleted from LOCAL, and the count is printed.
 
 --repo is the dataset repo, by default this project's own (mike-ravkine/topout-bench-results); pass your own to publish
 yours. It must exist (hf repos create NAME --repo-type dataset), and pushing needs a write token (hf auth login).
 --local is the local copy, by default ./<NAME>. With --push: LOCAL is first brought up to the repo's current revision
-(hf download), the games are staged into it, and every game file in LOCAL the repo does not hold yet is committed, in
-one commit on top of that revision (a push from elsewhere in between fails the commit rather than racing it). Games
-staged earlier without --push go up with the next push. Without --push: staged into LOCAL as it is, offline.
+(as --sync), the RUN_DIRs' games are staged into it, and every one the repo does not hold yet is committed, in one
+commit on top of that revision (a push from elsewhere in between fails the commit rather than racing it). A push commits
+the games of the RUN_DIRs it is given: the sync removes anything staged earlier and not passed again. Without --push:
+staged into LOCAL as it is, offline.
+
+--replace makes each arm the RUN_DIRs' games land in hold those games and no others: every other game file in that
+<model>/<sampler_name>/ folder is deleted, from LOCAL when staging and from the repo in the push's one commit. It is
+how a rerun takes its arm's place. Arms the RUN_DIRs do not land in are not touched. It is refused without a RUN_DIR
+and when any game under them is still running (an arm is not replaced by part of one), and it deletes nothing until
+every game has staged; each replaced arm prints how many games it lost.
 
 Layout. <model> and <sampler_name> are the run record's own fields: the served model name and the sampler's name. A
 journal without either is refused, as is a name that is empty, '.', '..' or holds a '/'. <id> is the sha256 hex of
@@ -59,6 +68,7 @@ class Staging:
         if stale:
             raise SystemExit(f"topout-publish: {len(stale)} stale *.tmp under {out} (first {stale[0]}); refused")
         self._index: dict[Path, dict[str, Path]] = {}     # folder -> sha256 of decompressed content -> file
+        self.targets: dict[Path, set[Path]] = {}         # folder -> the files staged into it (written or unchanged)
 
     def index(self, folder: Path) -> dict[str, Path]:
         if folder not in self._index:
@@ -81,6 +91,7 @@ class Staging:
             folder = self.out / _name(rec, "model", path) / _name(rec, "sampler_name", path)
             ident = f"{run_dir.name}/{path.relative_to(run_dir).as_posix()}"
             target = folder / f"{hashlib.sha256(ident.encode()).hexdigest()}.jsonl.gz"
+            self.targets.setdefault(folder, set()).add(target)
             data = path.read_bytes()
             digest = hashlib.sha256(data).hexdigest()
             index = self.index(folder)
@@ -98,6 +109,31 @@ class Staging:
             index[digest] = target
             counts["written"] += 1
         return counts
+
+
+def unfinished(run_dir: Path) -> int:
+    """Games under RUN_DIR still running or never written: what staging counts as `still running`."""
+    return sum(journals.summary(p) is None for p in run_dir.rglob("journal.jsonl"))
+
+
+def replace(staging: Staging) -> dict[Path, list[Path]]:
+    """Delete every game file in a folder staging wrote into that staging did not put there; returns them per folder."""
+    removed = {}
+    for folder, targets in sorted(staging.targets.items()):
+        gone = [f for f in sorted(folder.glob("*.jsonl.gz")) if f not in targets]
+        for f in gone:
+            f.unlink()
+        removed[folder] = gone
+    return removed
+
+
+def mirror(local: Path, remote: set[str]) -> list[str]:
+    """Delete LOCAL's game files the repo's revision does not hold; returns them, as paths in the repo."""
+    gone = sorted(p.relative_to(local).as_posix() for p in local.glob("*/*/*.jsonl.gz"))
+    gone = [p for p in gone if p not in remote]
+    for p in gone:
+        (local / p).unlink()
+    return gone
 
 
 def seed_index(local: Path) -> list[str]:
@@ -140,6 +176,10 @@ def sync(repo: str, local: Path):
     base = api.dataset_info(repo).sha
     snapshot_download(repo, repo_type="dataset", revision=base, local_dir=local, ignore_patterns=[index.NAME])
     remote = set(api.list_repo_files(repo, repo_type="dataset", revision=base))
+    gone = mirror(local, remote)
+    if gone:
+        arms = sorted({p.rsplit("/", 1)[0] for p in gone})
+        print(f"{local}: {len(gone)} games the repo does not hold at {base[:8]} deleted here ({', '.join(arms)})")
     remote_index = (Path(hf_hub_download(repo, index.NAME, repo_type="dataset", revision=base)).read_text()
                     if index.NAME in remote else None)
     resolve_index(local, remote_index)
@@ -153,13 +193,21 @@ def main() -> None:
     ap.add_argument("--local", type=Path, help="local copy of the dataset (default ./NAME)")
     ap.add_argument("--push", action="store_true", help="sync LOCAL from the repo first, then commit what it lacks")
     ap.add_argument("--sync", action="store_true", help="only bring LOCAL up to the repo: download, stage nothing, commit nothing")
+    ap.add_argument("--replace", action="store_true", help="each arm the RUN_DIRs land in holds their games and no others")
     a = ap.parse_args()
     local = a.local or Path(a.repo.rsplit("/", 1)[-1])
     for run_dir in a.run_dirs:
         if not run_dir.is_dir():
             raise SystemExit(f"topout-publish: {run_dir}: not a directory")
-    if a.sync and (a.push or a.run_dirs):
-        raise SystemExit("topout-publish: --sync only downloads: it takes no RUN_DIR and no --push")
+    if a.sync and (a.push or a.run_dirs or a.replace):
+        raise SystemExit("topout-publish: --sync only downloads: it takes no RUN_DIR, no --push and no --replace")
+    if a.replace:
+        if not a.run_dirs:
+            raise SystemExit("topout-publish: --replace needs the RUN_DIRs whose games take their arms' place")
+        for run_dir in a.run_dirs:
+            if n := unfinished(run_dir):
+                raise SystemExit(f"topout-publish: {run_dir}: {n} games still running; an arm is replaced by finished "
+                                 f"runs only; refused")
     if a.sync or a.push:
         api, base, remote, remote_index = sync(a.repo, local)
     if a.sync:
@@ -170,26 +218,37 @@ def main() -> None:
     for run_dir in a.run_dirs:
         c = staging.stage(run_dir.resolve())
         print(f"{run_dir.name}: {c['written']} written, {c['unchanged']} unchanged, {c['running']} still running")
+    removed = replace(staging) if a.replace else {}
+    for folder, gone in removed.items():
+        print(f"{folder.relative_to(local).as_posix()}: replaced, {len(gone)} games deleted, "
+              f"{len(staging.targets[folder])} games in it")
     for arm in seed_index(local) if local.is_dir() else []:
         print(f"{index.NAME}: added {arm}, guessed from its name; edit its label and ladder if the guess is wrong")
     if not a.push:
         print(f"staged in {local}; nothing uploaded (--push commits to {a.repo})")
         return
-    from huggingface_hub import CommitOperationAdd
+    from huggingface_hub import CommitOperationAdd, CommitOperationDelete
     new = sorted(p.relative_to(local).as_posix() for p in local.glob("*/*/*.jsonl.gz"))
     new = [p for p in new if p not in remote]
+    deleted = sorted(p for p in (f.relative_to(local).as_posix() for gone in removed.values() for f in gone)
+                     if p in remote)
     index_text = (local / index.NAME).read_text() if (local / index.NAME).is_file() else None
     changed = [index.NAME] if index_text is not None and index_text != remote_index else []
-    if not new and not changed:
+    if not new and not changed and not deleted:
         print(f"{a.repo} already holds every game in {local} and its index: no commit")
         return
-    info = api.create_commit(a.repo, [CommitOperationAdd(p, local / p) for p in new + changed], repo_type="dataset",
-                             commit_message=(f"{len(new)} games ({', '.join(d.name for d in a.run_dirs)})" if new else "index"),
-                             parent_commit=base)
+    runs = ", ".join(d.name for d in a.run_dirs)
+    message = f"{len(new)} games ({runs})" if new or deleted else "index"
+    if deleted:
+        message += f", replacing {len(deleted)} in {', '.join(sorted({p.rsplit('/', 1)[0] for p in deleted}))}"
+    info = api.create_commit(a.repo, [CommitOperationAdd(p, local / p) for p in new + changed]
+                             + [CommitOperationDelete(p) for p in deleted], repo_type="dataset",
+                             commit_message=message, parent_commit=base)
     if changed:
         (local / BASE).parent.mkdir(parents=True, exist_ok=True)
         (local / BASE).write_text(index_text)
-    print(f"{len(new)} games{' and the index' if changed else ''} committed to {a.repo}: {info.commit_url}")
+    gone = f", {len(deleted)} deleted" if deleted else ""
+    print(f"{len(new)} games{gone}{' and the index' if changed else ''} committed to {a.repo}: {info.commit_url}")
 
 
 if __name__ == "__main__":

@@ -112,7 +112,8 @@ Our games: [mike-ravkine/topout-bench-results](https://huggingface.co/datasets/m
     uv run topout-publish.py --sync --local results                    # every game and the index; run again to update
 
 `--sync` downloads the repo's current revision into the local copy and does nothing else: it stages nothing, commits
-nothing and needs no login. An index edited locally since the last sync is kept; if the Hub's changed too, it refuses and
+nothing and needs no login. The local copy's games become exactly the repo's, so a game the repo has since removed (a
+rerun replaced its arm) is deleted locally, and the count is printed. An index edited locally since the last sync is kept; if the Hub's changed too, it refuses and
 says how to merge. To take one model only, `hf download` still works:
 
     uv run hf download mike-ravkine/topout-bench-results --repo-type dataset --local-dir results --include "<model>/*" --include index.json
@@ -142,8 +143,13 @@ To your own dataset repo (create it with `uv run hf repos create NAME --repo-typ
     uv run topout-publish.py games/run1 --repo YOU/NAME                # stages into ./NAME; nothing leaves the machine
     uv run topout-publish.py games/run1 --repo YOU/NAME --push         # syncs, stages, commits what the repo lacks
     uv run topout-publish.py --repo YOU/NAME --push                    # the index alone, after editing it
+    uv run topout-publish.py games/rerun --repo YOU/NAME --push --replace  # the rerun's games take their arm's place
 
-Pass the run's own directory, not one inside it. Unfinished games are skipped. An arm the index lacks is added with a label
+Pass the run's own directory, not one inside it. Unfinished games are skipped. A push commits the games of the runs it
+is given: anything staged earlier and not passed again is removed by its sync. `--replace` leaves each arm the runs land
+in holding their games and no others: the arm's other games are deleted in the same commit, and each arm prints how many
+it lost. It refuses a run with a game still running, and deletes nothing until every game has staged; arms the runs do not
+land in are not touched. The Hub keeps a deleted file in the repo's history. An arm the index lacks is added with a label
 and ladder guessed from its name, and printed: a variant (a token budget, say) is guessed into the model's first ladder,
 so move it if that is wrong. Entries already there are never changed. If the index was edited both here and on the Hub
 since the last sync, the push refuses and says how to merge.

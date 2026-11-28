@@ -42,7 +42,8 @@ press: board before it, action, frames, `inputs`). Boards are shown *before* eac
 - No output cap and no retries (from 2026-11-28): a cap, a retry or a special first turn each pick which replies survive,
   and what survives is a cherry-pick of the planning distribution. Out of room is `wait` and a fresh conversation, on every
   turn; a cut with room left is an `ERROR` (a cap set out of sight). Older runs were capped and retried, as their run
-  record's `on_length` says; an arm whose planning truncation under that rule is more than a trace is rerun, not read.
+  record's `on_length` says; an arm whose planning truncation under that rule is more than a trace is rerun, not read, and the rerun replaces
+  it in the dataset (`topout-publish --replace`).
 - A shared seed fixes only the first 2-3 pieces; the deal then depends on frame count. Games are not paired.
 
 ## Reading the data
