@@ -9,7 +9,8 @@ Public MIT repo. No ROM here or in the dataset (gym-tetris ships it); keep the n
 
 - **Driver (`topout-play.py`, `topout/game.py`, `prompt.py`, `parallel.py`): mature.** Games pool with recorded ones
   only while the v1 text, tools, timing and journal format stay byte-identical (tests/test_prompt.py). Do not change
-  any of them in passing. One deliberate change: the out-of-room rule on 2026-11-28 (no cap, no retries). For an arm that
+  any of them in passing. One deliberate change: the out-of-room rule on 2026-11-28 (no cap, no retries), and on 2026-11-30 a request
+  that produced no result is sent again (at most twice; it selects nothing). For an arm that
   touched the old cap, runs on either side of it are different benches.
 - **Dataset: public**, `mike-ravkine/topout-bench-results`. `viewer: false`, no Parquet.
 - **Analysis: converged** on `topout-explore` (interactive) and `topout-plot` (the same figures as images and tables), plus
@@ -39,7 +40,7 @@ press: board before it, action, frames, `inputs`). Boards are shown *before* eac
   lines it cleared are known (from the summary).
 - A spawn board where the piece overlaps the stack is ordinary Tetris near top-out: kept, with the piece's cells counted as
   occupied (`ledger.spawn_board`), so a top-out's last board is 20 rows by construction (docs/why.md). No change in sealed cells is read into or out of one.
-- No output cap and no retries (from 2026-11-28): a cap, a retry or a special first turn each pick which replies survive,
+- No output cap and no reply retried (from 2026-11-28): a cap, a retry or a special first turn each pick which replies survive,
   and what survives is a cherry-pick of the planning distribution. Out of room is `wait` and a fresh conversation, on every
   turn; a cut with room left is an `ERROR` (a cap set out of sight). Older runs were capped and retried, as their run
   record's `on_length` says; an arm whose planning truncation under that rule is more than a trace is rerun, not read, and the rerun replaces

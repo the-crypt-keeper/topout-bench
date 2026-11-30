@@ -18,13 +18,18 @@ topout's (topout/game.py, topout/prompt.py):
   say every reply is tool calls. parallel_tool_calls is never sent.
 - A reply may make several calls. They run in order, one after another, each costing game time while the
   piece falls, each result the board after that press. Calls left once the piece has locked are not
-  pressed; a button before start, or start once running, is refused and costs nothing.
+  read: the next piece starts a fresh conversation, so their results would never be sent. A button before start,
+  or start once running, is refused and costs nothing.
 - A reply with no tool call is not asked again: wait is pressed, and the reply stays in the conversation
   followed by a user turn saying so (the only valid next message). A last-user-turn template stops
   rendering the thinking before it; that is the model's own exit (a "nudge").
-- No output cap is sent (the sampler may not carry max_tokens) and nothing is retried: a cap, a retry or a rule
+- No output cap is sent (the sampler may not carry max_tokens) and no reply is retried: a cap, a retry or a rule
   that depends on the turn each picks which replies survive, and the replies that fit are a cherry-pick of the
   planning distribution. The model's only wall is the context.
+- A request that produced no result (no finish_reason: the connection failed, or an error came back that is not the
+  engine refusing the conversation as too long) is sent again, identically, at most twice: no reply was received,
+  so nothing is selected, and game time does not pass while waiting. Each failed attempt is an ERROR line; after
+  the third the game ends (exit 1).
 - Out of room: when the model has used the context up, wait is pressed (a lost decision) and the piece's
   conversation starts fresh on the board as it now is, on every turn alike. Engines say so two ways: a reply cut off
   with finish_reason "length" (vLLM >= 0.32 clamps the output budget to the room left), or a 400 refusing the
@@ -70,6 +75,17 @@ from topout.prompt import BUTTONS, INSTRUCTIONS, NUDGE, TOOLS, state_text
 # exceed_context_size_error). Any other 400 is not this.
 CONTEXT_OVERFLOW = ("maximum context length", "longer than the model's context length",
                     "exceeds the available context size", "larger than the max context size")
+
+
+NO_RESULT_ATTEMPTS = 3      # a request that produced no result is sent at most this many times in all
+
+
+def finish_reason(r: requests.Response) -> str | None:
+    """The reply's finish_reason; None when the response carries none (an error body, or not JSON)."""
+    try:
+        return r.json()["choices"][0]["finish_reason"]
+    except (ValueError, KeyError, IndexError, TypeError):
+        return None
 
 
 def context_overflow(r: requests.Response) -> bool:
@@ -154,9 +170,22 @@ def play(a) -> int:
         reboot = None
         conv_turn = sum(m["role"] == "assistant" for m in conv)
         body = {"model": a.model, "messages": conv, "tools": TOOLS, "tool_choice": "auto", **sampler}
-        t0 = time.monotonic()
-        r = session.post(url, json=body, timeout=a.timeout)
-        ms = round((time.monotonic() - t0) * 1000, 1)
+        for attempt in range(1, NO_RESULT_ATTEMPTS + 1):
+            t0 = time.monotonic()
+            try:
+                r = session.post(url, json=body, timeout=a.timeout)
+            except requests.RequestException as e:
+                why = f"{type(e).__name__}: {e}"
+            else:
+                ms = round((time.monotonic() - t0) * 1000, 1)
+                if context_overflow(r) or finish_reason(r) is not None:
+                    break
+                why = f"({r.status_code}): {r.text[:500]}"
+            last = attempt == NO_RESULT_ATTEMPTS
+            print(f"ERROR: request produced no result, attempt {attempt} of {NO_RESULT_ATTEMPTS} {why}"
+                  f"{'; the game ends' if last else '; sent again'}", flush=True)
+            if last:
+                return 1
         if context_overflow(r):      # the engine is the judge of fit
             if conv_turn == 0:       # a fresh conversation has nothing left to drop: that is broken
                 print(f"ERROR: engine refused a fresh conversation as too long: {r.text[:500]}", flush=True)
@@ -166,9 +195,6 @@ def play(a) -> int:
                          "reason": "refused", "plan": None, "call": 0, "calls": 0},
                         f"piece {info['pieces']} conversation ({conv_turn} replies) refused by the engine as too long")
             continue
-        if r.status_code >= 400:
-            print(f"ERROR: engine refused the request ({r.status_code}): {r.text[:500]}", flush=True)
-        r.raise_for_status()
         resp = r.json()
         msg = resp["choices"][0]["message"]
         calls = msg.get("tool_calls") or []
@@ -228,8 +254,8 @@ def play(a) -> int:
         for i, c in enumerate(calls):
             button, why = button_of(c)
             if game.game_over or not game.piece_in_play or game.info()["pieces"] != piece:
-                result, button = "Not pressed: the piece has already locked.", None
-            elif why:
+                break        # the rest are never pressed, and the next piece starts a fresh conversation
+            if why:
                 result, button = f"Not pressed: {why}.", None
             elif button == "start":
                 result = ("The game is already running." if running else

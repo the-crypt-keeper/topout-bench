@@ -21,11 +21,26 @@ ROOT = Path(__file__).resolve().parent.parent
 def fake_engine():
     """Yield a function that configures the engine and returns its base URL; shut down at teardown."""
     state = {"rng": random.Random(0), "length_rate": 0.0, "no_call_rate": 0.0, "context": None, "clamp": False,
-             "served": 0, "thinking": "kept", "cap": None}
+             "served": 0, "thinking": "kept", "cap": None, "requests": 0, "fail": {}, "burst": None, "bodies": []}
 
     class H(BaseHTTPRequestHandler):
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            state["requests"] += 1
+            state["bodies"].append(body)
+            fail = state["fail"].get(state["requests"])  # an execution error, before any reply is drawn
+            if fail == "drop":                            # the connection closes with no response
+                self.close_connection = True
+                return
+            if fail == "502":                             # the dp proxy's answer when its upstream fails
+                data = json.dumps({"error": {"message": "upstream http://x/v1/chat/completions: ReadError: ",
+                                             "type": "dp_pin_proxy"}}).encode()
+                self.send_response(502)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             if state["clamp"] and state["context"]:          # vLLM >= 0.32
                 status, payload = fe.clamped(body, state["context"]) or (200, None)
             else:                                            # vLLM < 0.32, SGLang, llama-server
@@ -34,6 +49,11 @@ def fake_engine():
             if payload is None:
                 payload = fe.reply(body, state["rng"], state["length_rate"], state["no_call_rate"], state["thinking"],
                                    state["context"] or 100000, state["cap"])
+                burst = state["burst"]                    # (served ordinal, verb, count): a runaway of tool calls
+                if burst and state["served"] + 1 == burst[0] and payload["choices"][0]["message"].get("tool_calls"):
+                    payload["choices"][0]["message"]["tool_calls"] = [
+                        {"id": f"call_b{i}", "type": "function", "function": {"name": burst[1], "arguments": "{}"}}
+                        for i in range(burst[2])]
             if status == 200:
                 state["served"] += 1                         # a reply returned: the oracle for counting replies
             data = json.dumps(payload).encode()
@@ -51,12 +71,15 @@ def fake_engine():
     thread.start()
 
     def configure(length_rate: float = 0.0, seed: int = 0, context: int | None = None,
-                  no_call_rate: float = 0.0, clamp: bool = False, thinking: str = "kept", cap: int | None = None) -> str:
+                  no_call_rate: float = 0.0, clamp: bool = False, thinking: str = "kept", cap: int | None = None,
+                  fail: dict | None = None, burst: tuple | None = None) -> str:
         state.update(rng=random.Random(seed), length_rate=length_rate, context=context, no_call_rate=no_call_rate,
-                     clamp=clamp, served=0, thinking=thinking, cap=cap)
+                     clamp=clamp, served=0, thinking=thinking, cap=cap, requests=0, fail=dict(fail or {}), burst=burst,
+                     bodies=[])
         return f"http://127.0.0.1:{server.server_address[1]}/v1"
 
     configure.served = lambda: state["served"]
+    configure.bodies = lambda: state["bodies"]
     yield configure
     server.shutdown()
     server.server_close()

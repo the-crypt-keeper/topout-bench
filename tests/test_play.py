@@ -183,3 +183,43 @@ def test_context_overflow_matches_vllm_033_refusals():
         r.status_code = 400
         r._content = json.dumps({"error": {"message": message, "type": "BadRequestError", "code": 400}}).encode()
         assert tp.context_overflow(r), message
+
+
+# A request that produced no result (no finish_reason) is sent again, identically, at most twice; then the game ends.
+# A flare must leave the game exactly as if it had not happened.
+
+def _no_ms(rows):
+    return [{k: v for k, v in r.items() if k != "call_ms"} for r in rows]
+
+
+def test_requests_without_a_result_are_sent_again_and_leave_the_game_untouched(fake_engine, tmp_path):
+    (tmp_path / "a").mkdir(), (tmp_path / "b").mkdir()             # one leaf name: the sampler file names the run
+    clean_r, clean = play(fake_engine(seed=3), tmp_path / "a" / "g", pieces=4)
+    assert clean_r.returncode == 0, clean_r.stderr
+    flared_r, flared = play(fake_engine(seed=3, fail={4: "502", 5: "drop", 9: "drop"}), tmp_path / "b" / "g", pieces=4)
+    assert flared_r.returncode == 0, flared_r.stderr
+    diffs = [(i, sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k)))
+             for i, (a, b) in enumerate(zip(_no_ms(flared), _no_ms(clean))) if a != b]
+    assert len(flared) == len(clean) and not diffs, (len(flared), len(clean), diffs[:5])  # the same game, press for press
+    errors = [line for line in flared_r.stdout.splitlines() if "ERROR: request produced no result" in line]
+    assert len(errors) == 3 and all("sent again" in e for e in errors), errors
+    assert "attempt 2 of 3" in errors[1]                         # 4 and 5 are one request, failing twice
+
+
+def test_a_request_without_a_result_three_times_ends_the_game(fake_engine, tmp_path):
+    r, rows = play(fake_engine(seed=3, fail={4: "502", 5: "drop", 6: "502"}), tmp_path / "g", pieces=4)
+    assert r.returncode == 1
+    errors = [line for line in r.stdout.splitlines() if "ERROR: request produced no result" in line]
+    assert len(errors) == 3 and "the game ends" in errors[-1], errors
+    assert rows and rows[-1].get("kind") != "summary"            # unfinished: never published as a game
+
+
+def test_a_runaway_of_tool_calls_plays_until_the_lock_then_a_fresh_conversation(fake_engine, tmp_path):
+    api = fake_engine(seed=3, burst=(3, "wait", 20000))
+    r, rows = play(api, tmp_path / "g", pieces=3)
+    assert r.returncode == 0, r.stderr
+    burst_ticks = [x for x in rows if x.get("kind") == "tick" and x.get("calls") == 20000]
+    assert 0 < len(burst_ticks) < 100                            # every press until the lock, none after it
+    after = fake_engine.bodies()[3]                                   # the request after the burst (request 3, no failures)
+    assert [m["role"] for m in after["messages"]] == ["user"]    # a fresh conversation: no 20,000 tool results
+    assert rows[-1]["kind"] == "summary"
