@@ -206,6 +206,12 @@ things held the state; and Dash's address component reloads the page on every ch
 once. Only the boards are ours, on canvas. Python builds the triangle once and the scrubber swaps its cells, so there are not
 two triangles to drift apart.
 
+**Colour only where it can be told apart.** On the burden plot every pair of dots can sit next to every other, so a
+palette has to separate all pairs, not just neighbours. Of the eight categorical hues, four clear the colour-blind and
+normal-vision floors on every pair; a fifth clears them only with the direct labels the plot already has; at six two of them
+are indistinguishable to someone with protanopia. So five series or fewer get a colour each, in a fixed order, and more stay
+one colour. Colour follows draw order, so dropping a ladder can repaint the others; that is the price of five slots.
+
 **Phones get their own figures**, not a shrunken page, with a line saying when a larger screen is better.
 
 **No facts about models in code.** Labels and ladders were guessed from names in the scripts; that broke the day Inkling needed

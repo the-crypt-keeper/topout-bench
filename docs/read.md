@@ -50,6 +50,8 @@ interval of the mean over the arm's games.
 
 - **full ladder** joins each ladder's arms in effort order. A line that doubles back means an effort setting
   that costs less *and* plays worse than the one below it.
+- **Colour** tells series apart when five or fewer are drawn (ladders, or arms with no ladder); past five, every dot is one
+  blue and the labels carry identity.
 - **best performance** shows each model's best arm on the chosen axis.
 - **cost frontier** shows each model's arm nearest the top left corner: the best value, at the fewest tokens of any arm. Both
   axes are scaled 0 to 1 over every arm loaded, tokens in log, and weigh alike (for score, the top is the highest loaded). It is a compromise, not the set of arms nothing beats, and it can pick an arm that plays badly and very

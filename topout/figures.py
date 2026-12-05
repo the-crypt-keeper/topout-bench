@@ -19,6 +19,10 @@ from topout.ledger import ROWS
 
 INK, MUTED, GRID, SURFACE, PLAN, EXEC, PIECE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb", "#2a78d6", "#eb6834", "#8a8984"
 VERB_COLORS = ["#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
+# Series on the burden plot, in this order, when no more than five are drawn; past five, one colour. A scatter needs every
+# pair told apart: the first four clear the colour-blind and normal-vision floors on every pair, the fifth only with the
+# direct labels the plot carries (dataviz validate_palette.js --pairs all, light surface).
+SERIES_COLORS = ["#2a78d6", "#eda100", "#008300", "#e34948", "#1baf7a"]
 RAMP = [[0, "#cde2fb"], [0.5, "#3987e5"], [1, "#0d366b"]]
 PHASE = ("planning", "execution")
 SHOW = {"ladders": "full ladder", "performance": "best performance", "cost": "cost frontier"}
@@ -116,9 +120,12 @@ def burden_figure(data: Data, names: list[str], stat: str, show: str, narrow: bo
     for n in names:
         if data.arms[n]["arm"].ladder is not None:
             ladders.setdefault(data.arms[n]["arm"].ladder, []).append(n)
-    for ns in ladders.values() if show == "ladders" else ():
+    series = {n: (data.arms[n]["arm"].ladder if show == "ladders" and data.arms[n]["arm"].ladder is not None else n) for n in names}
+    keys = list(dict.fromkeys(series.values()))
+    hue = dict(zip(keys, SERIES_COLORS)) if len(keys) <= len(SERIES_COLORS) else dict.fromkeys(keys, PLAN)
+    for key, ns in ladders.items() if show == "ladders" else ():
         fig.add_scatter(x=[data.arms[n][stat] for n in ns], y=[data.arms[n][perf] for n in ns], mode="lines",
-                        line=dict(color=PLAN, width=2), opacity=0.35, hoverinfo="skip")
+                        line=dict(color=hue[key], width=2), opacity=0.35, hoverinfo="skip")
     text = {n: n for n in names}
     for ns in ladders.values() if show == "ladders" else ():
         head, rest = shared(ns)
@@ -140,16 +147,20 @@ def burden_figure(data: Data, names: list[str], stat: str, show: str, narrow: bo
     wide = 284 if narrow else 1100
     px = lambda t, b: (wide * (np.log10(t) - xr[0]) / (xr[1] - xr[0]), 450 * (b - yr[1]) / (yr[0] - yr[1]))
     few = len(names) <= 30
-    fig.add_scatter(
-        x=[a[stat] for a in A], y=[a[perf] for a in A], mode="markers+text" if few else "markers", text=[text[n] for n in names],
-        textposition=place_labels([px(a[stat], a[perf]) for a in A], [text[n] for n in names],
-                                  [(px(1, a["ci"][perf][0])[1], px(1, a["ci"][perf][1])[1]) for a in A], wide if narrow else 1e9), textfont=dict(size=10, color=INK), customdata=names,
-        marker=dict(size=11, color=PLAN, line=dict(color=SURFACE, width=2)),
-        error_y=dict(type="data", symmetric=False, array=[a["ci"][perf][1] - a[perf] for a in A],
-                     arrayminus=[a[perf] - a["ci"][perf][0] for a in A], color=PLAN, thickness=1.3, width=4),
-        hovertext=[f"<b>{n}</b><br>{label} {a[perf]:{fmt}} [{a['ci'][perf][0]:{fmt}}, {a['ci'][perf][1]:{fmt}}]<br>tokens per piece: "
-                   f"mean {a['mean']:,.0f}, median {a['median']:,.0f}<br>{a['reached']} of {len(a['games'])} reached the end"
-                   for n, a in zip(names, A)], hoverinfo="text")
+    where = place_labels([px(a[stat], a[perf]) for a in A], [text[n] for n in names],
+                         [(px(1, a["ci"][perf][0])[1], px(1, a["ci"][perf][1])[1]) for a in A], wide if narrow else 1e9)
+    for key in keys:                                 # one trace a colour: error bars take one colour a trace
+        ix = [i for i, n in enumerate(names) if series[n] == key]
+        ns, As = [names[i] for i in ix], [A[i] for i in ix]
+        fig.add_scatter(
+            x=[a[stat] for a in As], y=[a[perf] for a in As], mode="markers+text" if few else "markers", text=[text[n] for n in ns],
+            textposition=[where[i] for i in ix], textfont=dict(size=10, color=INK), customdata=ns,
+            marker=dict(size=11, color=hue[key], line=dict(color=SURFACE, width=2)),
+            error_y=dict(type="data", symmetric=False, array=[a["ci"][perf][1] - a[perf] for a in As],
+                         arrayminus=[a[perf] - a["ci"][perf][0] for a in As], color=hue[key], thickness=1.3, width=4),
+            hovertext=[f"<b>{n}</b><br>{label} {a[perf]:{fmt}} [{a['ci'][perf][0]:{fmt}}, {a['ci'][perf][1]:{fmt}}]<br>tokens per piece: "
+                       f"mean {a['mean']:,.0f}, median {a['median']:,.0f}<br>{a['reached']} of {len(a['games'])} reached the end"
+                       for n, a in zip(ns, As)], hoverinfo="text")
     fig.update_xaxes(type="log", title=f"completion tokens per piece, {stat} (log)", tickvals=[t * 10 ** e for e in range(2, 6) for t in (1, 2, 5)],
                      ticktext=[f"{t * 10 ** e / 1000:g}k" for e in range(2, 6) for t in (1, 2, 5)])
     fig.update_xaxes(range=xr)
