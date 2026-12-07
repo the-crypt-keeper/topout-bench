@@ -158,11 +158,13 @@ huge one is the point.
   more where truncated plans were retried).
 - **Truncated and nudged are part of the profile**, so they are columns. "Start alone" was too, and was dropped: the buttons
   strip already shows it.
-- **Lost is a column too, a share of decisions, not replies.** A lost decision is one the model ran out of room for: `wait`
-  pressed and a fresh conversation. It is not a reply (its tick repeats the cut reply, or there was none when the conversation
-  was refused as too long), so its denominator is the phase's decisions: accepted replies plus lost. In older runs a truncated
-  request was sent again, so truncated alone said how often an arm was cut off, not what that cost it, and lost counted the
-  decisions where every attempt was cut off.
+- **Truncated is a share of decisions, not replies.** It counts the decisions the model ran out of room for: `wait` pressed
+  and a fresh conversation. That is not a reply (its tick repeats the cut reply, or there was none when the conversation was
+  refused as too long), so its denominator is the phase's decisions: accepted replies plus truncated ones. It used to be two
+  columns, truncated replies and lost decisions, because older runs cut replies at a token cap and sent them again: a cut that
+  a retry repaired cost nothing. Under the out-of-room rule (2026-11-28) every cut reply is one lost decision, and the two
+  agreed in every game, so one stayed, under the plainer name. Only a refusal could split them, and a refusal is a decision
+  lost too. Cut replies still show, black, in the token histogram.
 
 ## Score and seconds
 

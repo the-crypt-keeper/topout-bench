@@ -6,11 +6,12 @@ A reply is planning when it opens a conversation: a piece's first reply, or the 
 before 2026-11-28, a retry of it). Every reply the engine returned counts, a truncated one included. Replies per piece is
 a property of the piece, so it is counted over both phases.
 
-A decision is what pressed something: an accepted reply (one not truncated), or a lost one, where the driver pressed
-wait (its tick, parse_error "capped"). From 2026-11-28 a lost decision is one the model ran out of room for: a reply cut
-off at the context, or the conversation refused as too long (no reply). In older journals it was one where every capped
-attempt was cut off (a max_tokens cap and retries; the run record's on_length says which). Lost is counted in the phase
-of its turn.
+A decision is what pressed something: an accepted reply (one not cut off), or a truncated one, where the driver pressed
+wait (its tick, parse_error "capped"; topout-play's LOST line). From 2026-11-28 a truncated decision is one the model ran out
+of room for: a reply cut off at the context, or the conversation refused as too long (no reply). In older journals it was one
+where every capped attempt was cut off (a max_tokens cap and retries; the run record's on_length says which), and a cut
+attempt whose retry succeeded cost no decision: it is in the token bins (cut), not in truncated. Truncated is counted in
+the phase of its turn.
 """
 from __future__ import annotations
 
@@ -31,7 +32,7 @@ def token_bin(t: int) -> int:
 
 
 def _empty() -> dict:
-    return dict(n=0, tokens=[], bins=Counter(), cut=Counter(), calls=Counter(), verbs=Counter(), truncated=0, lost=0)
+    return dict(n=0, tokens=[], bins=Counter(), cut=Counter(), calls=Counter(), verbs=Counter(), truncated=0, cut_replies=0)
 
 
 def count(records: Iterable[dict]) -> tuple[list[dict], Counter]:
@@ -39,7 +40,7 @@ def count(records: Iterable[dict]) -> tuple[list[dict], Counter]:
     out, pieces = [_empty(), _empty()], Counter()
     for r in records:
         if r.get("kind") == "tick" and r.get("parse_error") == "capped":
-            out[0 if r["conv_turn"] == 0 else 1]["lost"] += 1
+            out[0 if r["conv_turn"] == 0 else 1]["truncated"] += 1
             continue
         if not is_reply(r):
             continue
@@ -49,7 +50,7 @@ def count(records: Iterable[dict]) -> tuple[list[dict], Counter]:
         d["bins"][token_bin(t)] += 1
         pieces[r["pieces"]] += 1
         if r["kind"] == "capped":
-            d["truncated"] += 1
+            d["cut_replies"] += 1
             d["cut"][token_bin(t)] += 1
             continue
         calls = r.get("tool_calls") or []
@@ -75,7 +76,6 @@ def share(counter: Counter, keys) -> list[float]:
 
 
 def rates(d: dict) -> dict[str, float]:
-    """Shares of the phase's replies: cut off (the context, or in older journals a max_tokens cap), and nudged (no tool
-    call); and the share of its decisions lost (out of room, or in older journals every attempt cut off; wait pressed)."""
-    made = d["n"] - d["truncated"] + d["lost"]
-    return {"truncated": d["truncated"] / (d["n"] or 1), "nudged": d["calls"][0] / (d["n"] or 1), "lost": d["lost"] / (made or 1)}
+    """The share of the phase's decisions truncated (out of room, wait pressed), and of its replies nudged (no tool call)."""
+    made = d["n"] - d["cut_replies"] + d["truncated"]
+    return {"truncated": d["truncated"] / (made or 1), "nudged": d["calls"][0] / (d["n"] or 1)}

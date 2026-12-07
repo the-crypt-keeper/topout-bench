@@ -225,7 +225,7 @@ def chart_key():
     sw = lambda color, text: html.Span([html.I(style={"background": color}), text])
     gl = lambda glyph, color, text: html.Span([html.B(glyph, style={"color": color}), text])
     return html.Div([sw(PLAN, "planning tokens"), sw(EXEC, "execution tokens"), gl("×", INK, "truncated"), gl("▼", "#c0392b", "nudged"),
-                     gl("◆", INK, "lost"), html.Span("below:", className="gap"), sw(EXEC, "dead rows"), sw("#9ec5f4", "live rows"),
+                     html.Span("below:", className="gap"), sw(EXEC, "dead rows"), sw("#9ec5f4", "live rows"),
                      html.Span("Drag across it to seek.", className="gap")], className="legend key2")
 
 
@@ -240,8 +240,7 @@ def game_view(data: Data, nav: Nav, name: str, key: str):
         crumbs(("All arms", nav.to()), (name, nav.to(arm=name)), (f"game {key}", None)), html.Div(step, className="ctl"),
         html.Div(nums(("burden", f"{g['burden']:.2f}"), ("pieces", len(g["pieces"])), ("lines", g["lines"]),
                       ("end", "alive" if g["survived"] else "topped out"),
-                      ("truncated replies", sum(p["truncated"] for p in g["pieces"])), ("nudges", sum(p["nudged"] for p in g["pieces"])),
-                      ("lost decisions", sum(p["lost"] for p in g["pieces"])),
+                      ("truncated", sum(p["truncated"] for p in g["pieces"])), ("nudged", sum(p["nudged"] for p in g["pieces"])),
                       ("score", f"{g['score']:,}"), ("seconds per piece", f"{g['seconds']:.2f}")), className="card"),
         html.Div([html.H2("Replay"),
                   html.P("Played back from the journal, with verification.", id="v-note"),
@@ -274,7 +273,7 @@ def piece_view(data: Data, nav: Nav, name: str, key: str, number: int):
         for m, q in enumerate(r["presses"]):
             cid = f"r-{j}-{m}"
             draw.append([cid, q["board"].replace("\n", "")])
-            strip.append(html.Div([html.Canvas(id=cid, width=60, height=120), f"{q['action']}" + (" (lost decision)" if q["lost"] else "")],
+            strip.append(html.Div([html.Canvas(id=cid, width=60, height=120), f"{q['action']}" + (" (truncated)" if q["truncated"] else "")],
                                   style={"fontSize": 11, "textAlign": "center", "color": MUTED}))
         body.append(html.Div([
             html.Div(tags), html.Div(["calls: ", html.Code(" ".join(r["calls"]) or "none")]),

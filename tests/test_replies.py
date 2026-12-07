@@ -14,7 +14,8 @@ def test_replies_counts_every_served_reply_once_split_by_turn(fake_engine, tmp_p
     first = sum(1 for x in rows if is_reply(x) and x["conv_turn"] == 0)
     (plan, execute), per_piece = decisions.count(rows)
     assert plan["n"] + execute["n"] == fake_engine.served() and plan["n"] == first
-    assert plan["truncated"] + execute["truncated"] == counts(rows)["cut"]
+    assert plan["cut_replies"] + execute["cut_replies"] == counts(rows)["cut"]
+    assert plan["truncated"] + execute["truncated"] == counts(rows)["lost"]       # topout-play's LOST: out of room
 
 
 def test_journal_records_match_the_engine_and_the_live_lines(fake_engine, tmp_path):

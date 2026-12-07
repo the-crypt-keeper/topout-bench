@@ -45,8 +45,8 @@ NOTES = {
     "ladders": "A line joins a model's efforts, lowest first.",
     "games": ("Every game", "One mark per game, better to the right: squares alive, circles topped out, the bar is the arm's mean. "
               "Best arm first."),
-    "decisions": ("How each arm decides", "Blue, up: planning replies. Orange, down: execution replies. Black: truncated. Each is a share of its "
-                  "own phase; lost, of its decisions (out of room, or in older runs every capped attempt truncated; wait pressed). Tokens are scaled to each half's tallest bar, calls to one scale for all arms drawn."),
+    "decisions": ("How each arm decides", "Blue, up: planning replies. Orange, down: execution replies. Black: cut off. Each is a share of its "
+                  "own phase; truncated, of its decisions (out of room: wait pressed). Tokens are scaled to each half's tallest bar, calls to one scale for all arms drawn."),
     "moves": ("Moves", "Each placement: lines cleared against sealed cells added. Numbers: the column's mean and count."),
 }
 
@@ -220,9 +220,9 @@ def games_figure(data: Data, names: list[str], narrow: bool = False, perf: str =
 
 def fingerprints(data: Data, names: list[str]) -> go.Figure:
     """One row per arm in seven columns. Each column is one set of bars with a per-row base, so a row costs no traces."""
-    cols = ["completion tokens", "calls / reply", "buttons", "replies / piece", "truncated", "nudged", "lost"]
-    fig = make_subplots(1, 7, shared_yaxes=True, horizontal_spacing=0.012, subplot_titles=cols,
-                        column_widths=[2.4, 1.1, 1.7, 1.3, .65, .65, .65])
+    cols = ["completion tokens", "calls / reply", "buttons", "replies / piece", "truncated", "nudged"]
+    fig = make_subplots(1, 6, shared_yaxes=True, horizontal_spacing=0.012, subplot_titles=cols,
+                        column_widths=[2.4, 1.1, 1.7, 1.3, .65, .65])
     rows = {n: -i for i, n in enumerate(names)}
     both = {n: data.arms[n]["both"] for n in names}
 
@@ -249,7 +249,7 @@ def fingerprints(data: Data, names: list[str]) -> go.Figure:
             d = both[n][ph]
             for k, v in d["cut"].items():
                 xs.append(k); ys.append(sign * .44 * v / (d["n"] or 1) / (max(tok[n, ph]) or 1)); bs.append(rows[n])
-                hs.append(f"<b>{n}</b><br>{PHASE[ph]}: {v / d['n']:.1%} of replies truncated here")
+                hs.append(f"<b>{n}</b><br>{PHASE[ph]}: {v / d['n']:.1%} of replies cut off here")
         fig.add_bar(x=xs, y=ys, base=bs, marker=dict(color=INK), width=.88, hovertext=hs, hoverinfo="text", row=1, col=1)
     calls = {(n, ph): decisions.share(both[n][ph]["calls"], range(CALLS + 1)) for n in names for ph in (0, 1)}
     ctop = [max(max(calls[n, ph]) for n in names) for ph in (0, 1)]
@@ -274,7 +274,7 @@ def fingerprints(data: Data, names: list[str]) -> go.Figure:
                 xs.append(k); ys.append(.86 * v / ptop); bs.append(rows[n] - .43)
                 hs.append(f"<b>{n}</b><br>{v:.1%} of pieces took {k}{'+' if k == REPLIES else ''} replies")
     fig.add_bar(x=xs, y=ys, base=bs, width=.88, marker=dict(color=PIECE), hovertext=hs, hoverinfo="text", row=1, col=4)
-    for col, key, of in ((5, "truncated", "replies"), (6, "nudged", "replies"), (7, "lost", "decisions")):
+    for col, key, of in ((5, "truncated", "decisions"), (6, "nudged", "replies")):
         top = max(.01, *(decisions.rates(both[n][ph])[key] for n in names for ph in (0, 1)))
         for ph, off, color in ((0, .2, PLAN), (1, -.2, EXEC)):
             v = [decisions.rates(both[n][ph])[key] for n in names]
@@ -343,12 +343,12 @@ def game_figure(g: dict, narrow: bool = False) -> go.Figure:
              f"{sum(p['replies'])} replies, {len(p['presses'])} presses<br>cleared {p['cleared']}"
              + (f", sealed {p['sealing']:+d}" if p["sealing"] is not None else "")
              + (f"<br>{p['truncated']} truncated" if p["truncated"] else "") + (f"<br>{p['nudged']} nudged" if p["nudged"] else "")
-             + (f"<br>{p['lost']} lost" if p["lost"] else "") for p in ps]
+             for p in ps]
     for ph, color in ((0, PLAN), (1, EXEC)):
         fig.add_bar(x=x, y=[p["tokens"][ph] for p in ps], marker=dict(color=color, line=dict(width=0)), hovertext=hover, hoverinfo="text",
                     customdata=x, row=1, col=1)
     top = max(sum(p["tokens"]) for p in ps)
-    for key, symbol, off, color in (("truncated", "x", 1.05, INK), ("nudged", "triangle-down", 1.12, "#c0392b"), ("lost", "diamond", 1.19, INK)):
+    for key, symbol, off, color in (("truncated", "x", 1.05, INK), ("nudged", "triangle-down", 1.12, "#c0392b")):
         hit = [p for p in ps if p[key]]
         fig.add_scatter(x=[p["piece"] for p in hit], y=[top * off] * len(hit), mode="markers", marker=dict(symbol=symbol, color=color, size=8),
                         customdata=[p["piece"] for p in hit], hovertext=[f"piece {p['piece']}: {p[key]} {key}" for p in hit], hoverinfo="text", row=1, col=1)

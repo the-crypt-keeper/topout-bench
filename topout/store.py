@@ -41,7 +41,7 @@ def digest(path: Path) -> dict | None:
         p = pieces.get(r["pieces"])
         if p is None:
             p = pieces[r["pieces"]] = dict(piece=r["pieces"], name=None, board=None, tokens=[0, 0], replies=[0, 0],
-                                           presses=[], truncated=0, nudged=0, lost=0)
+                                           presses=[], truncated=0, nudged=0)
         if r["kind"] == "tick":
             if p["board"] is None:
                 board, p["overlap"] = ledger.spawn_board(r)
@@ -49,12 +49,11 @@ def digest(path: Path) -> dict | None:
                 p |= dict(board=board.replace("\n", ""), name=(r.get("piece") or "?")[0], lines=r["lines"],
                           live=g["live_rows"], dead=g["dead_rows"], sealed=g["sealed"])
             p["presses"].append(r["action"])
-            p["lost"] += r.get("parse_error") == "capped"
+            p["truncated"] += r.get("parse_error") == "capped"      # out of room: wait pressed
         if is_reply(r):
             ph = 0 if r["conv_turn"] == 0 else 1
             p["tokens"][ph] += int((r["usage"] or {}).get("completion_tokens") or 0)
             p["replies"][ph] += 1
-            p["truncated"] += r["kind"] == "capped"
             p["nudged"] += r.get("parse_error") == "no tool call"
     out = [pieces[k] for k in sorted(pieces) if pieces[k]["board"] is not None]
     if not out:
@@ -109,7 +108,7 @@ def replies(path: Path, piece: int) -> list[dict]:
                         "calls": [call_text(c) for c in r.get("tool_calls") or []], "presses": []})
         if r["kind"] == "tick":
             press = {"action": r["action"], "board": r["board"], "frames": r["frames"],
-                     "lost": r.get("parse_error") == "capped"}
+                     "truncated": r.get("parse_error") == "capped"}
             if out:
                 out[-1]["presses"].append(press)
     return out

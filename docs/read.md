@@ -20,9 +20,8 @@ Explorer and in `topout-plot`.
 | **dead row** | a row holding a sealed cell. It cannot complete until dug out |
 | **live row** | any other row of the stack: still completable |
 | **burden** | dead rows averaged over all 100 turns of a game. A turn after the game ended counts as 20. 0 is perfect, 20 is worst |
-| **truncated** | a reply cut off because the model ran out of room. In runs before 2026-11-28, cut off by a token cap and tried again, every attempt counting |
+| **truncated** | a decision the model ran out of room for: its reply was cut off at the context, or the conversation was refused as too long. `wait` was pressed and the piece's conversation started over. In runs before 2026-11-28 replies were cut by a token cap and sent again; only a decision whose every attempt was cut counts |
 | **nudged** | a reply with no tool call; `wait` was pressed for it |
-| **lost** | a decision the model ran out of room for (in older runs, one whose every capped attempt was truncated): `wait` was pressed and the piece's conversation started over |
 | **score** | the game's own, at its end. A four-line clear pays far more per line than a single |
 | **seconds per piece** | game time per piece. Thinking costs none: it is spent by presses and by gravity, and `wait` costs the most |
 | **alive** | all 100 pieces placed: the game reached the end. Otherwise it **topped out** |
@@ -92,12 +91,12 @@ added together; each is a share of its own phase.
 
 | column | reading |
 |---|---|
-| completion tokens | log scale, 16 to 65k. Each half is scaled to its own tallest bar, so compare *shapes and positions*, not heights. Black is truncated |
+| completion tokens | log scale, 16 to 65k. Each half is scaled to its own tallest bar, so compare *shapes and positions*, not heights. Black is cut off |
 | calls / reply | tool calls per reply, 0 to 6+. 0 is a nudge. Each half is on one scale for all the arms drawn |
 | buttons | two strips: planning over execution. Green start, amber left, pink right, dark green rotate, purple drop, red wait |
 | replies / piece | both phases together: it is a property of the piece |
-| truncated, nudged | shares of that phase's replies, planning over execution |
-| lost | share of that phase's decisions (accepted replies and lost ones) the model ran out of room for (older runs: every attempt truncated) |
+| truncated | share of that phase's decisions (accepted replies and truncated ones), planning over execution |
+| nudged | share of that phase's replies, planning over execution |
 
 What to look for, with examples above:
 
@@ -128,8 +127,8 @@ A **game** page opens on its **replay**: the real NES screen, in your browser, f
 the one that played it (nes-py, compiled to WebAssembly), and every press is checked against the journal as it plays. The ROM
 comes from gym-tetris on PyPI, fetched by the page.
 
-Beside the screen, the game's chart is the seek bar: tokens per piece (planning and execution) with where it was truncated,
-nudged or lost a decision, and under them the dead and live rows on each board. A line is the moment on screen; drag across the
+Beside the screen, the game's chart is the seek bar: tokens per piece (planning and execution) with where it was truncated or
+nudged, and under them the dead and live rows on each board. A line is the moment on screen; drag across the
 chart to move it, within a piece as well as between them. The shaded part is verified, and a seek past it waits for it. Below:
 every board. This is the one place piece number is an axis: it is one game's history, not a comparison.
 
