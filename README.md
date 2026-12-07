@@ -43,6 +43,21 @@ hosted APIs).
 | `topout-video.py` | the games as played, replayed through the emulator |
 | `topout-publish.py` | downloads the results dataset, and puts finished games into one |
 
+## Prior art
+
+Burden counts **dead rows**: rows holding an empty cell that no piece can slide into until whatever covers it is cleared.
+The idea is not ours. It is "rows with holes", a feature Thiery & Scherrer added to Dellacherie's evaluator in their BCTS
+controller (2009), and one of the most heavily weighted in that line of work. We differ from it in two ways:
+
+- **The rules.** Those papers play a simplified Tetris where a piece rotates, picks a column and drops straight down, so a
+  hole is any empty cell with something above it. NES Tetris lets a piece slide under an overhang, so we find holes with a
+  flood from the top that moves down and sideways, never up. It is a cheap approximation of where a piece can slide, fuzzy
+  at the edges by choice.
+- **The use.** There the feature helps a bot choose its next move, and play is scored by lines. Here it grades a player:
+  dead rows averaged over a fixed 100-piece horizon.
+
+[Details and sources](docs/why.md#prior-art).
+
 ## Quick start
 
 You need [uv](https://docs.astral.sh/uv/) and Python 3.13 or later. To look at our games without running any:

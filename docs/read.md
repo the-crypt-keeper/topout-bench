@@ -16,7 +16,7 @@ Explorer and in `topout-plot`.
 | **piece** | one tetromino, one conversation. A game is up to 100 |
 | **planning reply** | a piece's first reply, or the first after a restart (in older runs, also a retry of it). This is where the thinking is |
 | **execution reply** | every later reply for that piece: mostly pressing buttons |
-| **sealed cell** | an empty cell nothing can reach until what covers it clears. Drawn orange on boards |
+| **sealed cell** | an empty cell no slide can reach until what covers it clears: a flood from the top, down and sideways, never up, misses it. An approximation, fuzzy at the edges ([why](why.md#prior-art)). Drawn orange on boards |
 | **dead row** | a row holding a sealed cell. It cannot complete until dug out |
 | **live row** | any other row of the stack: still completable |
 | **burden** | dead rows averaged over all 100 turns of a game. A turn after the game ended counts as 20. 0 is perfect, 20 is worst |

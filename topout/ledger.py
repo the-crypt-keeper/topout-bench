@@ -8,11 +8,13 @@ split:
 
   filled      '#'
   sealed      empty, and not reached by a flood from the top that moves down, left and right, never up. Fills come
-              from above or the side, never from below, so nothing can ever fill it until whatever covers it has been
+              from above or the side, never from below, so no slide can reach it until whatever covers it has been
               cleared.
   open        the rest of the empty cells.
 
-The flood assumes a 1x1 piece exists: a one-wide pocket under an overhang counts as open though no tetromino fits it.
+The flood approximates slide reachability with a 1x1 piece and ignores gravity and rotation, fuzzy at the edges by choice
+(docs/why.md, Prior art): a one-wide pocket under an overhang counts as open though no tetromino fits it, and a cell only a
+rotation could reach counts as sealed. A per-piece search would be exact and far too slow for every board.
 
 Rows: a dead row holds a sealed cell and cannot complete until dug out; the rest of the stack's rows are live. Every board
 is three counts (empty, live, dead) that sum to 20; burden averages the dead. explore_assets/boards.js repeats the flood to

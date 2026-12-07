@@ -7,7 +7,7 @@ change; the data has those.
 - [The game](#the-game) · [What to measure](#what-to-measure) · [What failed](#what-failed-and-how-we-could-tell) ·
   [Burden](#burden) · [Rows, spawns and moves](#rows-spawns-and-moves) · [Decisions](#decisions) ·
   [The shape of the tools](#the-shape-of-the-tools) · [The dataset](#the-dataset) ·
-  [Rules](#rules-we-hold-ourselves-to) · [Removed](#removed-and-why) · [Open](#open)
+  [Prior art](#prior-art) · [Rules](#rules-we-hold-ourselves-to) · [Removed](#removed-and-why) · [Open](#open)
 
 ## The game
 
@@ -256,6 +256,55 @@ means a lot to a lab with hundreds of recipes and nothing to someone trying one 
 **Every game has a sampler name, and only finished games are published.** Arms from before that were left out rather than patched in by
 hand, except one whose name could be established exactly.
 
+## Prior art
+
+**Dead rows are a known feature with one word changed.** "Rows with holes" is one of the features Thiery & Scherrer's BCTS
+(ICGA Journal, 2009) added to Dellacherie's six (reported by Fahey, 2003). In later tunings of that set it carries the heaviest
+negative weight of all (Gabillon, Ghavamzadeh & Scherrer, NIPS 2013, Table 2). A dead row is that feature with *hole* meaning
+sealed instead of covered.
+
+**Those papers play a simpler game.** A move there is a rotation and a column, then a straight drop: at most 32 actions a
+piece, with no slides, tucks or spins (Algorta & Şimşek's survey names the omission). In that game a covered cell can never be
+filled, so "covered" means "unfillable", and their hole is the right one. NES Tetris lets a piece slide under an overhang, so a
+covered cell beside an open column is not dead. The flood carries their meaning into our game. Allowed to move only down, it
+counts exactly their holes; allowed left and right as well, it follows slides.
+
+**The NES engines know about tucks but count holes the old way, or locally.**
+- meatfighter's NES AIs (2014, 2018) search every reachable placement, slides and spins included, yet count a hole as any
+  empty cell under a filled one.
+- StackRabbit tells true holes from tuck setups by fixed patterns next to the surface, graded by how many pieces each takes to
+  fix. Its "guaranteed burns" (rows with holes, plus covered well cells) is the nearest thing to dead rows there.
+- Cold Clear, a guideline bot, splits covered cells into cavities and overhangs by a test within two columns.
+
+We found no one who defines a hole as whatever a flood from the top, moving down and sideways and never up, does not reach.
+The flood is global, so it follows side paths of any length, which the local tests do not.
+
+**Those features pick a bot's next move; burden grades a player.** In all of the above, holes are evaluator features and play
+is scored by lines cleared. Dead rows averaged over a fixed horizon, with a lost turn charged as a full board, measure a
+player's whole game. We found nothing that does this. LLM Tetris benchmarks score pieces placed and lines (lmgame-Bench), or
+have the model write a scoring function (TetrisBench); neither measures the board.
+
+**The flood is an approximation, and stays one.** It asks whether a 1x1 cell could slide somewhere, not whether a real piece
+could, under gravity, at 12 frames a press. It aims at the play that actually happens, and at the edges it is fuzzy both ways:
+- It counts some cells open that no piece will fill: a one-wide pocket no tetromino fits, or a side path too long to travel
+  before the piece locks.
+- It counts some cells sealed that a piece could fill: a cell only a rotation can carry a piece's cell into.
+
+Taking the fuzz out means a reachability search per piece and rotation on every board, which is what StackRabbit and
+meatfighter run to choose one move. We decline it: the evaluation has to stay cheap enough to replay thousands of games on
+commodity hardware. Even the best NES engine gets tucks imperfect (StackRabbit misses double tucks), so a search would move
+the edges, not remove them.
+
+Sources:
+- Thiery & Scherrer, *Building Controllers for Tetris*, ICGA Journal 32(1), 2009: https://hal.archives-ouvertes.fr/inria-00418954
+- Gabillon, Ghavamzadeh & Scherrer, *Approximate Dynamic Programming Finally Performs Well in the Game of Tetris*, NIPS 2013
+- Algorta & Şimşek, *The Game of Tetris in Machine Learning*, arXiv 1905.01652
+- Fahey, *Tetris AI* (2003), colinfahey.com, for Dellacherie's evaluator
+- meatfighter.com: *Applying Artificial Intelligence to Nintendo Tetris* (2014), *Nintendo Tetris AI Revisited* (2018)
+- StackRabbit, github.com/GregoryCannon/StackRabbit (`src/backend/move_result.cpp`, `eval.cpp`)
+- Cold Clear, github.com/MinusKelvin/cold-clear (`bot/src/evaluation/standard.rs`)
+- lmgame-Bench, arXiv 2505.15146; TetrisBench (a16z, 2026)
+
 ## Rules we hold ourselves to
 
 1. **Never pool what is not one population**: survivors with top-outs, planning with execution, boards across arms on different
@@ -295,6 +344,7 @@ hand, except one whose name could be established exactly.
   that is the answer, not missing data.
 - **A reference player.** A random policy, or a simple heuristic, on the same harness, to say what any number means in absolute
   terms.
-- **Per-row sealing and unsealing**, tracked across clears, and reachability for real pieces rather than a 1x1.
+- **Per-row sealing and unsealing**, tracked across clears. (Reachability for real pieces rather than a 1x1 is declined, not
+  open: [prior art](#prior-art).)
 - **A strict cost frontier**: the arms that nothing beats on both burden and tokens.
 - **Piece search**, held off: it needs care about rule 3.
