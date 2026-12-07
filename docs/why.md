@@ -7,7 +7,7 @@ change; the data has those.
 - [The game](#the-game) · [What to measure](#what-to-measure) · [What failed](#what-failed-and-how-we-could-tell) ·
   [Burden](#burden) · [Rows, spawns and moves](#rows-spawns-and-moves) · [Decisions](#decisions) ·
   [The shape of the tools](#the-shape-of-the-tools) · [The dataset](#the-dataset) ·
-  [Prior art](#prior-art) · [Rules](#rules-we-hold-ourselves-to) · [Removed](#removed-and-why) · [Open](#open)
+  [Prior art](#prior-art) · [Rules](#rules-we-hold-ourselves-to) · [Open](#open)
 
 ## The game
 
@@ -322,22 +322,6 @@ Sources:
 9. **Show it before judging it.** Several ideas here were argued about for a day and settled in a minute by a rough plot of the
    real data.
 10. **Check the plot's number against something else**, and look at it in a browser: tests do not see layout.
-
-## Removed, and why
-
-| gone | because |
-|---|---|
-| `topout-regions` | plotted everything against piece number |
-| `topout-placements` | pooled rates; its useful part became moves |
-| the cells view | repeated the triangle at a finer grain |
-| the triangle | live against dead rows; nearly every arm dies by seal, so every arm drew the same stripe ([why](#rows-spawns-and-moves)) |
-| `topout-conduct` | counted faults, and nothing it could say changed how play is read |
-| `topout-outcomes` | survival; burden replaced it. Its listing is `topout-plot games --table` |
-| `topout-replies` | `topout-plot decisions --table`. Its reasoning character counts included encoded blocks in Haiku's journals |
-| `topout-flows`, `topout-triangle-anim` | the triangle (since gone), moves and scrubber |
-| `topout-burden`, `topout-decisions` | became `topout-plot` |
-| the height ledger (packed, open and sealed slack) | exact, and no view used it |
-| matplotlib | one figure library |
 
 ## Open
 

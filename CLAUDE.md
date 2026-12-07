@@ -28,8 +28,8 @@ the ROM either: its game page fetches gym-tetris's wheel from PyPI in the browse
 - Every script and module opens with a Contract docstring: what it reads, writes and does not do. Keep it true.
 - No provenance fields in journals; recipe provenance belongs to whoever ran the game. No derived table is stored or
   published: pieces are recomputed from journals (store.py's cache makes it seconds).
-- Scripts that did not earn their place were deleted (regions, placements, conduct, flows, outcomes, replies, triangle-anim).
-  Prefer removing a view to keeping one nobody reads; git history keeps them.
+- Scripts that did not earn their place are deleted, not listed: git history keeps them. Prefer removing a view to
+  keeping one nobody reads.
 
 ## The data
 
