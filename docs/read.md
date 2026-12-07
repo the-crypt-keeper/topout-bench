@@ -5,7 +5,7 @@ Explorer and in `topout-plot`.
 
 - [Words](#words) · [A tour](#a-ten-minute-tour) · [Burden against thinking](#burden-against-thinking) ·
   [Every game](#every-game) · [Decisions](#decisions) · [Moves](#moves) ·
-  [One game, one piece](#one-game-one-piece) · [Comparing](#comparing-arms) · [Not measured](#what-none-of-it-says)
+  [One game, one piece](#one-game-one-piece) · [Comparing](#comparing-arms) · [Limits](#limits)
 
 ## Words
 
@@ -149,7 +149,7 @@ Up to four arms side by side share one scrubber, one moves scale and one set of 
 - Games are not paired: the deal depends on the play.
 - Effort names are not comparable between models. Tokens are.
 
-## What none of it says
+## Limits
 
 - **Nothing here isolates skill from situation.** A strong player's boards are easy because it kept them easy. Comparing what
   two arms do *from the same board* is the open problem ([why](why.md#open)).
@@ -158,5 +158,5 @@ Up to four arms side by side share one scrubber, one moves scale and one set of 
 - **One prompt, and whatever seed and lag a run used.** The run records say which.
 - **The last piece has no outcome** beyond the lines it cleared: the journal holds boards before presses, so there is no
   board after it.
-- **"Sealed" is generous to the player.** It assumes a 1x1 piece could squeeze anywhere, so a pocket no tetromino fits still
-  counts as open.
+- **"Sealed" is an approximation.** It assumes a 1x1 piece could slide anywhere, so a pocket no tetromino fits still counts
+  as open, and a rotation that fills a sealed cell, for example, is not seen ([why](why.md#prior-art)).
