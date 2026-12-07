@@ -27,7 +27,7 @@ from dash import ALL, ClientsideFunction, Input, Output, State, dcc, html
 from topout import store
 from topout.data import Data, add_arguments, from_arguments
 from topout.decisions import VERBS
-from topout.figures import (LADDERS, MUTED, NOTES, PERF, PHASE, SHOW, VERB_COLORS, burden_figure, drawn, ends, fingerprints, game_figure, moves_figure,
+from topout.figures import (EXEC, INK, LADDERS, MUTED, NOTES, PLAN, PERF, PHASE, SHOW, VERB_COLORS, burden_figure, drawn, ends, fingerprints, game_figure, moves_figure,
                             moves_scale, ranked, series)
 
 
@@ -211,6 +211,24 @@ def arm_view(data: Data, nav: Nav, name: str, vs: list[str]):
         html.P(moves + " One scale for all.", className="note"), side([c[1] for c in cols])]
 
 
+def timeline(g: dict, narrow: bool):
+    """The game's tokens and damage, piece by piece, laid out as the replay's seek bar: no zoom, so a drag seeks."""
+    fig = game_figure(g, narrow)
+    fig.update_layout(height=380 if narrow else 404, dragmode=False, margin=dict(t=8, r=8))
+    fig.update_xaxes(fixedrange=True)
+    fig.update_yaxes(fixedrange=True)
+    return fig
+
+
+def chart_key():
+    """The seek bar's marks, as drawn on it."""
+    sw = lambda color, text: html.Span([html.I(style={"background": color}), text])
+    gl = lambda glyph, color, text: html.Span([html.B(glyph, style={"color": color}), text])
+    return html.Div([sw(PLAN, "planning tokens"), sw(EXEC, "execution tokens"), gl("×", INK, "truncated"), gl("▼", "#c0392b", "nudged"),
+                     gl("◆", INK, "lost"), html.Span("below:", className="gap"), sw(EXEC, "dead rows"), sw("#9ec5f4", "live rows"),
+                     html.Span("Drag across it to seek.", className="gap")], className="legend key2")
+
+
 def game_view(data: Data, nav: Nav, name: str, key: str):
     games = data.arms[name]["games"]
     g = data.arms[name]["by_key"][key]
@@ -229,13 +247,10 @@ def game_view(data: Data, nav: Nav, name: str, key: str):
                   html.P("Played back from the journal, with verification.", id="v-note"),
                   html.Div([html.Canvas(id="video", width=256, height=240),
                             html.Div([html.Div([html.Button("Play", id="v-play", className="btn", disabled=True),
-                                                *[html.Button(f"{x}×", className="btn v-speed" + (" on" if x == 1 else ""), **{"data-speed": x}) for x in (1, 2, 4)]],
-                                               className="ctl"),
-                                      html.Div(id="v-bar"), html.B(id="v-label"), html.A(id="v-open", href="#")], className="v-side")], className="player"),
+                                                *[html.Button(f"{x}×", className="btn v-speed" + (" on" if x == 1 else ""), **{"data-speed": x}) for x in (1, 2, 4)],
+                                                html.B(id="v-label"), html.A(id="v-open", href="#")], className="ctl"),
+                                      chart_key(), html.Div(graph(timeline(g, nav.narrow)), className="game-fig")], className="v-side")], className="player"),
                   dcc.Store(id="replay-data", data=store.replay(Path(g["path"]))), html.Span(id="video-sink")], className="card"),
-        card("Tokens and damage", "Blue planning, orange execution; crosses truncated, red triangles nudged, diamonds lost decisions. Below: dead (orange) and live (pale) rows "
-             "on the board each piece spawned into. Click a piece to play from it; the line is the piece on screen.",
-             html.Div(dcc.Graph(figure=game_figure(g, nav.narrow), config=NOBAR), className="game-fig")),
         card("Every board", "As each piece spawned. Click one.", html.Div(boards, className="boards" + (" small" if nav.narrow else "")),
              dcc.Store(id="boards-data", data=[[f"p-{p['piece']}", p["board"]] for p in g["pieces"]]), html.Span(id="boards-sink"))]
 

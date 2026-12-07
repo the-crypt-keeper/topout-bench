@@ -70,29 +70,47 @@ window.dash_clientside = window.dash_clientside || {};
         const worker = new Worker(base + "worker.js"), $ = id => document.getElementById(id);
         const starts = [], total = game.ticks.reduce((n, t) => (starts.push(n), n + t[1]), 0);
         const P = window.topoutPlayer = {worker, at: here, playing: false, piece: null, checked: 0};
-        const bar = $("v-bar"), band = document.createElement("i"), range = document.createElement("input");
-        Object.assign(range, {type: "range", min: 0, max: total, step: 1, value: 0, disabled: true});
-        bar.replaceChildren(band, range);
+        // the chart is the seek bar: frame f sits at its piece's x, spread across the piece's frames
+        const first = {}, pieceOf = [];
+        game.ticks.forEach((t, k) => { if (!(t[2] in first)) first[t[2]] = starts[k]; pieceOf.push(t[2]); });
+        const nums = Object.keys(first).map(Number).sort((a, b) => a - b);
         const tickAt = f => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (starts[m] <= f) lo = m; else hi = m - 1; } return lo; };
+        const xOf = f => {
+          const p = pieceOf[tickAt(f)], i = nums.indexOf(p), a = first[p], b = i + 1 < nums.length ? first[nums[i + 1]] : total;
+          return p - 0.5 + (b > a ? (f - a) / (b - a) : 0);
+        };
+        const fOf = x => {
+          const p = Math.min(Math.max(Math.round(x), nums[0]), nums[nums.length - 1]), i = nums.indexOf(p);
+          if (i < 0) return first[nums[0]];
+          const a = first[p], b = i + 1 < nums.length ? first[nums[i + 1]] : total;
+          return Math.round(a + Math.min(Math.max(x - (p - 0.5), 0), 1) * (b - a));
+        };
         const fig = () => document.querySelector(".game-fig .js-plotly-plot");
+        let drawn = "";
+        const draw = (f, checked) => {           // the cursor, and the part verified so far
+          const gd = fig(), key = Math.round(xOf(f) * 50) + "|" + Math.round(xOf(Math.min(checked, total)) * 10);
+          if (!gd || !window.Plotly || !gd._fullLayout || key === drawn) return;
+          drawn = key;
+          const x0 = nums[0] - 0.5, xc = checked >= total ? nums[nums.length - 1] + 0.5 : xOf(checked);
+          Plotly.relayout(gd, {shapes: [
+            {type: "rect", xref: "x", yref: "paper", x0, x1: xc, y0: 0, y1: 1, fillcolor: "#2a78d6", opacity: 0.07, line: {width: 0}, layer: "below"},
+            {type: "line", xref: "x", yref: "paper", x0: xOf(f), x1: xOf(f), y0: 0, y1: 1, line: {color: "#0b0b0b", width: 2}}]});
+        };
         const mark = f => {
           const t = game.ticks[tickAt(f)];
           $("v-label").textContent = `piece ${t[2]} · lines ${t[3]}` + (f > P.checked ? " · verifying up to here…" : "");
           const open = $("v-open");
           if (open) { open.textContent = `Open piece ${t[2]}`; open.dataset.piece = t[2]; }
-          if (t[2] !== P.piece && fig() && window.Plotly) {
-            P.piece = t[2];
-            Plotly.relayout(fig(), {shapes: [{type: "line", xref: "x", yref: "paper", x0: t[2], x1: t[2], y0: 0, y1: 1, line: {color: "#0b0b0b", width: 1.5}}]});
-          }
+          P.f = f;
+          draw(f, P.checked);
         };
-        const seek = f => { worker.postMessage({seek: f}); range.value = f; mark(f); };
+        const seek = f => { worker.postMessage({seek: f}); mark(f); };
         worker.onerror = e => { $("v-note").textContent = "The player failed to start: " + e.message; };
         worker.onmessage = ({data: m}) => {
-          if (m.ready) { $("v-play").disabled = false; range.disabled = false; $("v-note").textContent = "Played back from the journal, with verification. Shaded: verified so far."; }
+          if (m.ready) { $("v-play").disabled = false; $("v-note").textContent = "Played back from the journal, with verification. Shaded: verified so far."; }
           if (m.at !== undefined) {
-            if (!P.dragging) { range.value = m.at; mark(m.at); }
             P.checked = m.checked;
-            band.style.width = (100 * m.checked / (total || 1)) + "%";
+            if (!P.dragging) mark(m.at); else draw(P.f, m.checked);
             if (P.playing !== m.playing) { P.playing = m.playing; $("v-play").textContent = m.playing ? "Pause" : "Play"; }
           }
           if (m.error) $("v-note").textContent = typeof m.error === "string" ? "Could not play this game: " + m.error :
@@ -113,15 +131,19 @@ window.dash_clientside = window.dash_clientside || {};
           window.history.pushState({}, "", "?" + u.toString());
           window.dispatchEvent(new CustomEvent("_dashprivate_pushstate"));
         };
-        range.oninput = () => { P.dragging = true; seek(+range.value); };
-        range.onchange = () => { P.dragging = false; };
-        (function attach(tries) {              // click a piece on the chart: play from its first press (once Plotly has drawn it)
+        (function attach(tries) {              // press and drag across the chart: seek there, within the piece
           const gd = fig();
-          if (!(gd && gd.on)) return tries && setTimeout(() => attach(tries - 1), 100);
-          gd.on("plotly_click", e => {
-            const k = game.ticks.findIndex(t => t[2] === e.points[0].x);
-            if (k >= 0) seek(starts[k]);
+          if (!(gd && gd._fullLayout && gd._fullLayout.xaxis)) return tries && setTimeout(() => attach(tries - 1), 100);
+          const at = e => { const xa = gd._fullLayout.xaxis, r = gd.getBoundingClientRect(); return xa.p2l(e.clientX - r.left - xa._offset); };
+          const inside = e => { const xa = gd._fullLayout.xaxis, r = gd.getBoundingClientRect(), px = e.clientX - r.left - xa._offset; return px >= 0 && px <= xa._length; };
+          gd.addEventListener("pointerdown", e => {
+            if (!inside(e)) return;
+            P.dragging = true; gd.setPointerCapture(e.pointerId); seek(fOf(at(e))); e.preventDefault();
           });
+          gd.addEventListener("pointermove", e => { if (P.dragging) seek(fOf(at(e))); });
+          const up = () => { P.dragging = false; };
+          gd.addEventListener("pointerup", up); gd.addEventListener("pointercancel", up);
+          draw(0, 0);
         })(100);
       });
       return "";

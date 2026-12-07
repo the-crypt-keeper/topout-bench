@@ -125,12 +125,13 @@ placements, log, one range for all panels. The numbers are each column's mean ch
 ![one piece](../www/img/explore-piece.png)
 
 A **game** page opens on its **replay**: the real NES screen, in your browser, from the journal's buttons. The emulator is
-the one that played it (nes-py, compiled to WebAssembly), and every press is checked against the journal as it plays; the
-shaded part of the bar is what has been verified, and a seek past it waits for it. Click a piece on the chart below to
-play from it; a line marks the piece on screen. The ROM comes from gym-tetris on PyPI, fetched by the page.
+the one that played it (nes-py, compiled to WebAssembly), and every press is checked against the journal as it plays. The ROM
+comes from gym-tetris on PyPI, fetched by the page.
 
-It then plots its tokens per piece (planning and execution), where it was truncated, nudged or lost a decision, dead and live rows
-on each board, and every board. This is the one place piece number is an axis: it is one game's history, not a comparison.
+Beside the screen, the game's chart is the seek bar: tokens per piece (planning and execution) with where it was truncated,
+nudged or lost a decision, and under them the dead and live rows on each board. A line is the moment on screen; drag across the
+chart to move it, within a piece as well as between them. The shaded part is verified, and a seek past it waits for it. Below:
+every board. This is the one place piece number is an axis: it is one game's history, not a comparison.
 
 A **piece** page shows the board before and after, and each reply: its phase, tokens, calls, the board shown before each
 press, and the model's thinking. Haiku's thinking is followed in its journals by an encoded block that the app leaves out.
