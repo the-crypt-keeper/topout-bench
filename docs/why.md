@@ -291,7 +291,7 @@ have the model write a scoring function (TetrisBench); neither measures the boar
 could, under gravity, at 12 frames a press. It aims at the play that actually happens, and at the edges it is fuzzy both ways:
 - It counts some cells open that no piece will fill: a one-wide pocket no tetromino fits, or a side path too long to travel
   before the piece locks.
-- It counts some cells sealed that a piece could fill: a cell only a rotation can carry a piece's cell into.
+- It may count some cells sealed that a piece could fill: for example, a rotation that fills a sealed cell.
 
 Taking the fuzz out means a reachability search per piece and rotation on every board, which is what StackRabbit and
 meatfighter run to choose one move. We decline it: the evaluation has to stay cheap enough to replay thousands of games on

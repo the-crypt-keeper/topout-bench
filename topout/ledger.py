@@ -13,8 +13,8 @@ split:
   open        the rest of the empty cells.
 
 The flood approximates slide reachability with a 1x1 piece and ignores gravity and rotation, fuzzy at the edges by choice
-(docs/why.md, Prior art): a one-wide pocket under an overhang counts as open though no tetromino fits it, and a cell only a
-rotation could reach counts as sealed. A per-piece search would be exact and far too slow for every board.
+(docs/why.md, Prior art): a one-wide pocket under an overhang counts as open though no tetromino fits it, and a rotation that
+fills a sealed cell, for example, is not seen. A per-piece search would be exact and far too slow for every board.
 
 Rows: a dead row holds a sealed cell and cannot complete until dug out; the rest of the stack's rows are live. Every board
 is three counts (empty, live, dead) that sum to 20; burden averages the dead. explore_assets/boards.js repeats the flood to
