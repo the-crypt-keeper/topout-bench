@@ -80,6 +80,10 @@ the code that computes it changes, and deleting the cache loses nothing.
 The address holds the whole view, so a view is a link, and Back works. There is no login: `--host 0.0.0.0` shows it to
 everyone on your network. It works on a phone; a larger screen is better for the fingerprints and for comparing arms.
 
+`--prefix /explorer/` mounts it under a path, as topoutbench.com does: its pages, callbacks, assets and every link it
+makes live under `/explorer/`, so a reverse proxy passes the path through unchanged (`location /explorer/ { proxy_pass
+http://127.0.0.1:8050; }`, no rewrite).
+
 ## Plot
 
     uv run topout-plot.py burden --dataset results -o burden.png

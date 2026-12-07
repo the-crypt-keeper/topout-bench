@@ -1,6 +1,6 @@
 """topout-explore: an interactive look at games, from every arm down to one decision.
 
-    python topout-explore.py [--dataset DIR] [--arm NAME=PATH[,PATH...] ...] [--port 8050] [--host 127.0.0.1]
+    python topout-explore.py [--dataset DIR] [--arm NAME=PATH[,PATH...] ...] [--port 8050] [--host 127.0.0.1] [--prefix /explorer/]
 
 Contract. Reads finished journals through topout/store.py (games still running are skipped and counted) and serves a web
 app until stopped. Writes only its cache (--cache). Every number is computed by the functions the command line scripts
@@ -35,9 +35,17 @@ def query(search: str | None) -> dict[str, str]:
     return {k: v[0] for k, v in parse_qs((search or "").lstrip("?")).items()}
 
 
+PREFIX = "/"                           # where the app is mounted (--prefix); every link starts with it
+
+
 def link(**q) -> str:
     q = {k: v for k, v in q.items() if v not in (None, "")}
-    return "/?" + urlencode(q, safe="~") if q else "/"
+    return PREFIX + "?" + urlencode(q, safe="~") if q else PREFIX
+
+
+def search_of(href: str) -> str:
+    """The query part of a link, for a callback that sets the address's search."""
+    return href[len(PREFIX):]
 
 
 MOST = 4                               # arms side by side
@@ -309,15 +317,19 @@ def piece_view(data: Data, nav: Nav, name: str, key: str, number: int):
                   *body, dcc.Store(id="boards-data", data=draw), html.Span(id="boards-sink")], className="card")]
 
 
-def build(data: Data) -> dash.Dash:
-    app = dash.Dash(__name__, title="Topout Explorer", suppress_callback_exceptions=True, update_title=None,
+def build(data: Data, prefix: str = "/") -> dash.Dash:
+    """The app, mounted at prefix ("/explorer/": its pages, callbacks and assets all live under it, so a proxy passes the
+    path through unchanged)."""
+    global PREFIX
+    PREFIX = "/" + prefix.strip("/") + "/" if prefix.strip("/") else "/"
+    app = dash.Dash(__name__, title="Topout Explorer", url_base_pathname=PREFIX, suppress_callback_exceptions=True, update_title=None,
                     meta_tags=[{"name": "viewport", "content": "width=device-width, initial-scale=1"}],
                     assets_folder=str(Path(__file__).parent / "topout" / "explore_assets"),
                     assets_path_ignore=["^nes$"])               # the emulator: loaded by the game page's player, not every page
     pick = dcc.Dropdown([{"label": n, "value": n} for n in data.arms], [], id="pick", multi=True, placeholder="All arms. Type to filter.")
     choice = html.Div([pick, html.Span(f"{data.skipped} games still running, not shown") if data.skipped else None], id="filter")
     app.layout = html.Div([dcc.Location(id="url", refresh="callback-nav"), dcc.Store(id="narrow"),
-                           html.Div(dcc.Link("Topout Explorer", href="/"), id="bar"), choice, html.Div(id="main")], id="app")
+                           html.Div(dcc.Link("Topout Explorer", href=PREFIX), id="bar"), choice, html.Div(id="main")], id="app")
 
     # the address is the only state: the filter shows it (on the first level only), and changing the filter changes it
     @app.callback(Output("pick", "value"), Output("filter", "hidden"), Input("url", "search"), State("pick", "value"))
@@ -330,7 +342,7 @@ def build(data: Data) -> dash.Dash:
     def choose(value, search):
         nav = Nav(data, query(search))
         picked = [n for n in nav.all if n in set(value or [])]
-        return dash.no_update if picked == nav.picked else nav.to(picked)[1:]
+        return dash.no_update if picked == nav.picked else search_of(nav.to(picked))
 
     @app.callback(Output("main", "children"), Input("url", "search"), Input("narrow", "data"))
     def show(search, narrow):
@@ -346,7 +358,7 @@ def build(data: Data) -> dash.Dash:
             if "arm" in q:
                 return arm_view(data, nav, q["arm"], [n for n in q.get("vs", "").split("~") if n])
         except (KeyError, ValueError):
-            return html.Div(["Nothing at this address: ", dcc.Link("all arms", href="/")], className="card")
+            return html.Div(["Nothing at this address: ", dcc.Link("all arms", href=PREFIX)], className="card")
         return overview(data, nav)
 
     @app.callback(Output("url", "search", allow_duplicate=True), Input("vs", "value"), State("url", "search"), prevent_initial_call=True)
@@ -354,13 +366,13 @@ def build(data: Data) -> dash.Dash:
         q = query(search)
         if "arm" not in q or "~".join(value or []) == q.get("vs", ""):
             return dash.no_update
-        return Nav(data, q).to(arm=q["arm"], vs="~".join((value or [])[:MOST - 1]))[1:]
+        return search_of(Nav(data, q).to(arm=q["arm"], vs="~".join((value or [])[:MOST - 1])))
 
     @app.callback(Output("url", "search", allow_duplicate=True), Input("show", "value"), Input("perf", "value"),
                   State("url", "search"), prevent_initial_call=True)
     def toggles(show, perf, search):
         nav = Nav(data, query(search))
-        return dash.no_update if (nav.show, nav.perf) == (show, perf) else nav.to(show=show, perf=perf)[1:]
+        return dash.no_update if (nav.show, nav.perf) == (show, perf) else search_of(nav.to(show=show, perf=perf))
 
     @app.callback(Output("url", "search", allow_duplicate=True), Input({"kind": "to-arm", "i": ALL}, "clickData"),
                   State("url", "search"), prevent_initial_call=True)
@@ -369,7 +381,7 @@ def build(data: Data) -> dash.Dash:
         if not t or not hit or (c := hit["points"][0].get("customdata")) is None:
             return dash.no_update
         nav = Nav(data, query(search))
-        return nav.to(arm=c)[1:]
+        return search_of(nav.to(arm=c))
 
     js = lambda f: ClientsideFunction("topout", f)
     app.clientside_callback(js("arm"), Output("k-label", "children"), Input("k", "value"), Input("arm-data", "data"))
@@ -390,13 +402,15 @@ def main() -> None:
     add_arguments(ap)
     ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to serve other machines; there is no login")
     ap.add_argument("--port", type=int, default=8050)
+    ap.add_argument("--prefix", default="/", help="the path it is mounted at, e.g. /explorer/ behind a proxy that passes the path through")
     a = ap.parse_args()
     data = from_arguments(ap, a)
     games = sum(len(x["games"]) for x in data.arms.values())
     print(f"{len(data.arms)} arms, {games} games" + (f", {data.skipped} still running skipped" if data.skipped else ""), flush=True)
-    print(f"http://{a.host}:{a.port}", flush=True)
+    app = build(data, a.prefix)
+    print(f"http://{a.host}:{a.port}{PREFIX}", flush=True)
     from waitress import serve
-    serve(build(data).server, host=a.host, port=a.port, threads=16)
+    serve(app.server, host=a.host, port=a.port, threads=16)
 
 
 if __name__ == "__main__":

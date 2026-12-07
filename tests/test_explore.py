@@ -61,9 +61,22 @@ def test_the_address_round_trips_the_choice_and_keeps_it_on_the_way_down():
     data = type("D", (), {"arms": dict.fromkeys(["a low", "a & b?", "c=d", "e"])})
     for picked in ([], ["a low"], ["a & b?", "c=d", "e"], ["a low", "a & b?", "c=d", "e"]):
         nav = ex.Nav(data, {})
-        back = ex.Nav(data, ex.query(nav.to(picked, show="ladders", perf="score", arm="c=d")[1:]))
+        back = ex.Nav(data, ex.query(ex.search_of(nav.to(picked, show="ladders", perf="score", arm="c=d"))))
         assert back.picked == picked and back.names == (picked or list(data.arms)) and (back.show, back.perf) == ("ladders", "score")
     assert ex.link() == "/" and ex.Nav(data, {}).to() == "/"               # nothing chosen is every arm, the default view
+
+
+def test_mounted_at_a_prefix_every_link_starts_with_it(game, tmp_path):
+    data = Data(index.arms(None, [f"a={game.parent}"]), tmp_path / "cache")
+    try:
+        app = ex.build(data, "explorer")
+        assert app.config.url_base_pathname == "/explorer/" and ex.link(arm="a") == "/explorer/?arm=a"
+        assert ex.search_of(ex.Nav(data, {}).to(arm="a", game="g")) == "?arm=a&game=g"
+        client = app.server.test_client()
+        assert client.get("/explorer/").status_code == 200 and client.get("/explorer/assets/nes/worker.js").status_code == 200
+        assert client.get("/").status_code == 404
+    finally:
+        ex.build(data)                                         # PREFIX back to "/" for the other tests
 
 
 def test_every_level_renders(game, tmp_path):
