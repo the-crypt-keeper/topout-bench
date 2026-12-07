@@ -129,8 +129,9 @@ def drawn(data: Data, names: list[str], show: str, perf: str = "burden") -> list
     return names if show == "ladders" else one_per_model(data, names, show, perf)
 
 
-def burden_figure(data: Data, names: list[str], show: str, narrow: bool = False, perf: str = "burden") -> go.Figure:
-    """Performance against mean tokens per piece: burden, score or seconds per piece (PERF), up always better."""
+def burden_figure(data: Data, names: list[str], show: str, narrow: bool = False, perf: str = "burden", width: int = 1100) -> go.Figure:
+    """Performance against mean tokens per piece: burden, score or seconds per piece (PERF), up always better. width is
+    about the plot's drawn width, for keeping labels apart."""
     label, title, less, fmt = PERF[perf]
     fig = go.Figure()
     names = drawn(data, names, show, perf)
@@ -162,7 +163,7 @@ def burden_figure(data: Data, names: list[str], show: str, narrow: bool = False,
         bot, up = min(x["ci"][perf][0] for x in every), max(x["ci"][perf][1] for x in every)
         pad = (up - bot) * .05 or 1
         yr = [up + pad, max(0, bot - pad)] if less else [min(0, bot - pad), up + pad]
-    wide = 284 if narrow else 1100
+    wide = 284 if narrow else width
     px = lambda t, b: (wide * (np.log10(t) - xr[0]) / (xr[1] - xr[0]), 450 * (b - yr[1]) / (yr[0] - yr[1]))
     few = len(names) <= (8 if narrow else 30)            # past this, the hover names a point
     where = place_labels([px(a["mean"], a[perf]) for a in A], [text[n] for n in names],

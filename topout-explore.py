@@ -97,6 +97,25 @@ def graph(figure: go.Figure, **kw):
     return dcc.Graph(figure=figure, config=NOBAR, style={"height": figure.layout.height}, **kw)
 
 
+PHONE_WIDTH, PHONE_FROM = 950, 8000      # a phone draws the burden plot this wide (8k to 128k in view), opened at 8k
+
+
+def burden_plot(data: Data, names: list[str], nav: "Nav"):
+    """The burden plot. A phone gets the desktop figure, labels and all, in a panel that scrolls sideways, opened at about
+    8k tokens per piece: without its labels the plot is only dots."""
+    if not nav.narrow:
+        return graph(burden_figure(data, names, nav.show, False, nav.perf), id={"kind": "to-arm", "i": 0})
+    fig = burden_figure(data, names, nav.show, False, nav.perf, PHONE_WIDTH)
+    fig.update_layout(width=PHONE_WIDTH, dragmode=False)
+    fig.update_xaxes(fixedrange=True)
+    fig.update_yaxes(fixedrange=True)
+    (x0, x1), m = fig.layout.xaxis.range, fig.layout.margin
+    left = m.l + (np.log10(PHONE_FROM) - x0) / (x1 - x0) * (PHONE_WIDTH - m.l - m.r) - 8
+    return html.Div([html.P("Swipe sideways for cheaper and costlier models.", className="steer"),
+                     html.Div(graph(fig, id={"kind": "to-arm", "i": 0}), className="sideways", id="burden-scroll"),
+                     dcc.Store(id="burden-left", data=max(0, round(left))), html.Span(id="burden-sink")])
+
+
 def wide_graph(figure: go.Figure, nav: "Nav"):
     """A figure that needs its width: on a phone it scrolls sideways inside its card."""
     if not nav.narrow:
@@ -164,7 +183,7 @@ def overview(data: Data, nav: Nav):
         plot = html.P(f"{k} ladders are in the filter; every arm draws at most {LADDERS} so each keeps its own colour. "
                       "Narrow the filter, or choose another view.", className="refuse")
     else:
-        plot = graph(burden_figure(data, names, nav.show, nav.narrow, nav.perf), id={"kind": "to-arm", "i": 0})
+        plot = burden_plot(data, names, nav)
     return [
         dcc.Link(f"Compare these {len(names)} side by side", href=nav.to(arm=names[0], vs="~".join(names[1:])), className="btn go")
         if 2 <= len(nav.picked) <= MOST else None,
@@ -405,6 +424,7 @@ def build(data: Data, prefix: str = "/") -> dash.Dash:
     app.clientside_callback(js("boards"), Output("boards-sink", "children"), Input("boards-data", "data"))
     app.clientside_callback(js("video"), Output("video-sink", "children"), Input("replay-data", "data"))
     app.clientside_callback(js("peek"), Output("peek-sink", "children"), Input("peek-data", "data"))
+    app.clientside_callback(js("scrolled"), Output("burden-sink", "children"), Input("burden-left", "data"))
     return app
 
 

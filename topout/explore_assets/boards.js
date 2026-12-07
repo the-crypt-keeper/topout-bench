@@ -97,6 +97,14 @@ window.dash_clientside = window.dash_clientside || {};
       if (!clicks) return [nu, nu, nu];
       return disabled ? [false, "Pause", k >= max ? 1 : nu] : [true, "Play", nu];
     },
+    scrolled: function (left) {              // the phone's burden panel opens at about 8k tokens per piece
+      (function set(tries) {                 // once the figure has its width, or the scroll has nowhere to go
+        const el = document.getElementById("burden-scroll");
+        if (el && el.scrollWidth - el.clientWidth >= Math.min(left, 1)) { el.scrollLeft = left; if (el.scrollLeft >= Math.min(left, el.scrollWidth - el.clientWidth) - 1) return; }
+        if (tries) setTimeout(() => set(tries - 1), 50);
+      })(100);
+      return "";
+    },
     peek: function (p) {                     // a plot point tapped on a phone (the server fills in what it says)
       if (p) {
         if (peeked === p.href) { peek(null); go(p.href); }
