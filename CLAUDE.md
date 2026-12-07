@@ -3,7 +3,8 @@
 LLMs play NES Tetris (tetris100: 100 pieces or top-out) through tool calls, one tool per button. Read README.md and
 docs/ (run, read, why). This file is for whoever works on the code: where the project stands and the rules it keeps.
 
-Public MIT repo. No ROM here or in the dataset (gym-tetris ships it); keep the no-affiliation line.
+Public MIT repo. No ROM here or in the dataset (gym-tetris ships it); keep the no-affiliation line. The Explorer never serves
+the ROM either: its game page fetches gym-tetris's wheel from PyPI in the browser (nes-py-wasm/README.md).
 
 ## Where it stands
 
@@ -66,7 +67,10 @@ Dash on waitress, reading a local dataset through `topout/store.py` (a cache tha
 Levels: arms > arm (up to 4 side by side on one scrubber and scale) > game > piece. The first page's filter changes what is drawn, never
 what a number means. The address is the only state; `dcc.Location` needs `refresh="callback-nav"` or every choice reloads
 the page. Phones get their own figures (`narrow`), with a line steering to a larger screen where that costs something.
-Board colours and the flood in explore_assets/boards.js mirror topout/ledger.py. Piece search: held off.
+Board colours and the flood in explore_assets/boards.js mirror topout/ledger.py. The game page plays the game in
+nes-py compiled to WebAssembly (`nes-py-wasm/` builds the checked-in `explore_assets/nes/nes.js`; `nes/tetris.js` mirrors
+gym-tetris's start and topout-video's replay checks, `nes/worker.js` plays). Change any of them and `tests/test_replay.py` says
+whether games still replay. Piece search: held off.
 
 ## The site (`www/`)
 

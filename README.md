@@ -39,6 +39,7 @@ hosted APIs).
 | `topout-play.py` | plays games and writes a journal of everything that happened |
 | `topout-explore.py` | the Explorer: every arm, game, piece and decision, interactive |
 | `topout-plot.py` | the Explorer's figures as images or pages, and their numbers as tables |
+| `nes-py-wasm/` | builds the emulator the Explorer's game page runs in the browser (the built file is checked in) |
 | `topout-video.py` | the games as played, replayed through the emulator |
 | `topout-publish.py` | downloads the results dataset, and puts finished games into one |
 

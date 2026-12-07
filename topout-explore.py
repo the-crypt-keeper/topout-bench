@@ -4,10 +4,11 @@
 
 Contract. Reads finished journals through topout/store.py (games still running are skipped and counted) and serves a web
 app until stopped. Writes only its cache (--cache). Every number is computed by the functions the command line scripts
-use (topout/ledger.py, topout/decisions.py), and every figure is topout-plot's (topout/figures.py).
+use (topout/ledger.py, topout/decisions.py), and every figure is topout-plot's (topout/figures.py). A game page sends
+the browser the game's buttons and checks (store.replay), never the ROM: the page fetches that from PyPI itself.
 
 Four levels, each a click from the last: the arms (performance against tokens, and every game in a table), one arm
-(how it decides, its games scrubbed together, its moves), one game (its boards, tokens and damage),
+(how it decides, its games scrubbed together, its moves), one game (played again in the browser's emulator, its tokens, damage and boards),
 one piece (every reply: thinking, calls, presses). The first level's filter chooses which arms it draws (none chosen is
 all): it changes what is drawn, never what a number means. The address holds the whole selection, so a view is a link.
 """
@@ -224,8 +225,17 @@ def game_view(data: Data, nav: Nav, name: str, key: str):
                       ("truncated replies", sum(p["truncated"] for p in g["pieces"])), ("nudges", sum(p["nudged"] for p in g["pieces"])),
                       ("lost decisions", sum(p["lost"] for p in g["pieces"])),
                       ("score", f"{g['score']:,}"), ("seconds per piece", f"{g['seconds']:.2f}")), className="card"),
+        html.Div([html.H2("The game, played again"),
+                  html.P("Played back in the emulator from the journal's buttons, and checked against it at every press.", id="v-note"),
+                  html.Div([html.Canvas(id="video", width=256, height=240),
+                            html.Div([html.Div([html.Button("Play", id="v-play", className="btn", disabled=True),
+                                                *[html.Button(f"{x}×", className="btn v-speed" + (" on" if x == 1 else ""), **{"data-speed": x}) for x in (1, 2, 4)]],
+                                               className="ctl"),
+                                      html.Div(id="v-bar"), html.B(id="v-label"), html.A(id="v-open", href="#")], className="v-side")], className="player"),
+                  dcc.Store(id="replay-data", data=store.replay(Path(g["path"]))), html.Span(id="video-sink")], className="card"),
         card("Tokens, and the board", "Blue planning, orange execution; crosses truncated, red triangles nudged, diamonds lost decisions. Below: dead (orange) and live (pale) rows "
-             "on the board each piece spawned into. Click a piece.", dcc.Graph(id={"kind": "to-piece", "i": f"{name}|{key}"}, figure=game_figure(g, nav.narrow), config=NOBAR)),
+             "on the board each piece spawned into. Click a piece to play from it; the line is the piece on screen.",
+             html.Div(dcc.Graph(figure=game_figure(g, nav.narrow), config=NOBAR), className="game-fig")),
         card("Every board", "As each piece spawned. Click one.", html.Div(boards, className="boards" + (" small" if nav.narrow else "")),
              dcc.Store(id="boards-data", data=[[f"p-{p['piece']}", p["board"]] for p in g["pieces"]]), html.Span(id="boards-sink"))]
 
@@ -278,7 +288,8 @@ def piece_view(data: Data, nav: Nav, name: str, key: str, number: int):
 def build(data: Data) -> dash.Dash:
     app = dash.Dash(__name__, title="Topout Explorer", suppress_callback_exceptions=True, update_title=None,
                     meta_tags=[{"name": "viewport", "content": "width=device-width, initial-scale=1"}],
-                    assets_folder=str(Path(__file__).parent / "topout" / "explore_assets"))
+                    assets_folder=str(Path(__file__).parent / "topout" / "explore_assets"),
+                    assets_path_ignore=["^nes$"])               # the emulator: loaded by the game page's player, not every page
     pick = dcc.Dropdown([{"label": n, "value": n} for n in data.arms], [], id="pick", multi=True, placeholder="All arms. Type to filter.")
     choice = html.Div([pick, html.Span(f"{data.skipped} games still running, not shown") if data.skipped else None], id="filter")
     app.layout = html.Div([dcc.Location(id="url", refresh="callback-nav"), dcc.Store(id="narrow"),
@@ -328,17 +339,13 @@ def build(data: Data) -> dash.Dash:
         return dash.no_update if (nav.show, nav.perf) == (show, perf) else nav.to(show=show, perf=perf)[1:]
 
     @app.callback(Output("url", "search", allow_duplicate=True), Input({"kind": "to-arm", "i": ALL}, "clickData"),
-                  Input({"kind": "to-piece", "i": ALL}, "clickData"),
                   State("url", "search"), prevent_initial_call=True)
-    def click(_arm, _piece, search):
+    def click(_arm, search):
         t, hit = dash.ctx.triggered_id, dash.ctx.triggered[0]["value"]
         if not t or not hit or (c := hit["points"][0].get("customdata")) is None:
             return dash.no_update
         nav = Nav(data, query(search))
-        if t["kind"] == "to-arm":
-            return nav.to(arm=c)[1:]
-        name, key = t["i"].rsplit("|", 1)
-        return nav.to(arm=name, game=key, piece=c)[1:]
+        return nav.to(arm=c)[1:]
 
     js = lambda f: ClientsideFunction("topout", f)
     app.clientside_callback(js("arm"), Output("k-label", "children"), Input("k", "value"), Input("arm-data", "data"))
@@ -350,6 +357,7 @@ def build(data: Data) -> dash.Dash:
     app.clientside_callback(js("narrow"), Output("narrow", "data"), Input("url", "pathname"))
     app.clientside_callback(js("top"), Output("bar", "title"), Input("url", "search"))
     app.clientside_callback(js("boards"), Output("boards-sink", "children"), Input("boards-data", "data"))
+    app.clientside_callback(js("video"), Output("video-sink", "children"), Input("replay-data", "data"))
     return app
 
 

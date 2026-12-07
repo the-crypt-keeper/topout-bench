@@ -212,6 +212,15 @@ changing the filter changes the address, so reload, Back and a pasted link all w
 things held the state; and Dash's address component reloads the page on every change unless told not to
 (`refresh="callback-nav"`).
 
+**The game, played in the browser.** A journal holds every frame's buttons, so a game can be played again rather than
+recorded. The browser runs nes-py itself, compiled to WebAssembly: the same emulator that played it, so a game replays
+exactly, and the few lines of gym-tetris's start-up it needs are ported and checked, at every tick, against the journal.
+A disagreement stops the replay there, as topout-video refuses to render. Python in the browser (Pyodide) was the other road:
+the same code, at tens of MB and a custom build. The ROM is the one rule that shaped it: we do not serve it, so the page fetches
+gym-tetris's wheel from PyPI and checks the ROM inside. A ROM a viewer supplied could replay differently and teach nothing.
+The emulator is accurate, not fast (about ten times game speed), so it checks ahead of the playback in a worker and saves its
+state every second of game time; a seek is instant behind the check and waits ahead of it.
+
 **Off the shelf where it exists.** Dash and Plotly give hover, clicks and linked plots; waitress serves several browsers at
 once. Only the boards are ours, on canvas.
 

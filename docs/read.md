@@ -124,7 +124,12 @@ placements, log, one range for all panels. The numbers are each column's mean ch
 
 ![one piece](../www/img/explore-piece.png)
 
-A **game** page plots its tokens per piece (planning and execution), where it was truncated, nudged or lost a decision, dead and live rows
+A **game** page first plays the game again: the real NES screen, in your browser, from the journal's buttons. The emulator is
+the one that played it (nes-py, compiled to WebAssembly), and every press is checked against the journal as it plays; the
+shaded part of the bar is what has been checked, and a seek past it waits for the check. Click a piece on the chart below to
+play from it; a line marks the piece on screen. The ROM comes from gym-tetris on PyPI, fetched by the page.
+
+It then plots its tokens per piece (planning and execution), where it was truncated, nudged or lost a decision, dead and live rows
 on each board, and every board. This is the one place piece number is an axis: it is one game's history, not a comparison.
 
 A **piece** page shows the board before and after, and each reply: its phase, tokens, calls, the board shown before each

@@ -6,6 +6,9 @@ words: a piece's replies are read from the journal when asked for (replies). Del
 Besides burden, two numbers per game from its summary: the game's final score, and its game time per piece in seconds
 (frames / 60; thinking costs no game time, so this is presses and gravity).
 
+replay() is a game for the browser's emulator (explore_assets/nes): its seed as the two bytes it writes into the game's RNG,
+and every tick's per-frame buttons and what to check them against. No words.
+
 A digest is reused while the journal's path, size and modification time are unchanged and the code that computes it is
 (its sources are part of the key). Games still running are not digested.
 """
@@ -110,3 +113,28 @@ def replies(path: Path, piece: int) -> list[dict]:
             if out:
                 out[-1]["presses"].append(press)
     return out
+
+
+def seed_bytes(seed: int) -> list[int]:
+    """The two bytes gym-tetris writes into the NES RNG on reset(seed=seed): its np_random's first two draws."""
+    from gymnasium.utils import seeding
+    rng, _ = seeding.np_random(seed)
+    return [int(rng.integers(0, 255)) for _ in range(2)]
+
+
+def fnv(text: str) -> int:
+    """32-bit FNV-1a of a board's text: enough to check a replayed board, a fraction of its size (nes/tetris.js has the same)."""
+    h = 0x811C9DC5
+    for b in text.encode():
+        h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+def replay(path: Path) -> dict:
+    """What the browser needs to play a game again and check every tick: the seed's bytes, and per tick the buttons held
+    on each frame (run-length), the frames they took, and the pieces placed, lines and board (its fnv) before it (none on a
+    tick with no piece in play)."""
+    run = journals.run_record(path)
+    ticks = [[r["inputs"], r["frames"], r["pieces"], r["lines"], None if r.get("no_piece") else fnv(r["board"].replace("\n", ""))]
+             for r in journals.records(path) if r.get("kind") == "tick"]
+    return {"seed": seed_bytes(run["seed"]), "ticks": ticks}
