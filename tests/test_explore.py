@@ -109,6 +109,9 @@ def test_the_table_ranks_best_first_and_every_arm_refuses_past_five_ladders(game
     page = str(ex.overview(data, ex.Nav(data, {"show": "ladders"})))
     assert "Narrow the filter" in page and "to-arm" not in page
     assert "to-arm" in str(ex.overview(data, ex.Nav(data, {"show": "ladders", "only": "a~b~c~d~e"})))
+    for show in ("performance", "cost", "ladders"):          # the table lists the arms the plot draws
+        rows = str(ex.overview(data, ex.Nav(data, {"show": show, "only": "a~b~c"}))[2]).count("className='arm'")
+        assert rows == len(figures.drawn(data, ["a", "b", "c"], show))
 
 
 def test_labels_of_neighbouring_points_take_different_sides():

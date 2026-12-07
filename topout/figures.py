@@ -124,12 +124,16 @@ def one_per_model(data: Data, names: list[str], show: str, perf: str = "burden")
     return list(best.values())
 
 
+def drawn(data: Data, names: list[str], show: str, perf: str = "burden") -> list[str]:
+    """The arms a view draws: all of them for every arm, else one per model."""
+    return names if show == "ladders" else one_per_model(data, names, show, perf)
+
+
 def burden_figure(data: Data, names: list[str], show: str, narrow: bool = False, perf: str = "burden") -> go.Figure:
     """Performance against mean tokens per piece: burden, score or seconds per piece (PERF), up always better."""
     label, title, less, fmt = PERF[perf]
     fig = go.Figure()
-    if show != "ladders":
-        names = one_per_model(data, names, show, perf)
+    names = drawn(data, names, show, perf)
     ladders: dict = {}
     for n in names:
         if data.arms[n]["arm"].ladder is not None:

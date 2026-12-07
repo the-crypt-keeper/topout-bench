@@ -71,7 +71,7 @@ never played.
 
 ![games](../www/img/games.png)
 
-A table, one row per arm, best first on the measure chosen above (burden, score or seconds per piece). Each row's strip has
+A table, one row per arm the plot above draws (one per model, or every arm), best first on the measure chosen above (burden, score or seconds per piece). Each row's strip has
 one mark per game on that measure, better to the right: **squares** reached the end, **circles** topped out, the bar is the
 arm's mean. Every row shares one scale, set by every game loaded, so the filter never moves it. This is the comparison itself;
 the interval above is a summary of it. Click a name for the arm, a mark for the game.

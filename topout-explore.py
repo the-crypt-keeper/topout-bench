@@ -26,7 +26,7 @@ from dash import ALL, ClientsideFunction, Input, Output, State, dcc, html
 from topout import store
 from topout.data import Data, add_arguments, from_arguments
 from topout.decisions import VERBS
-from topout.figures import (LADDERS, MUTED, NOTES, PERF, PHASE, SHOW, VERB_COLORS, burden_figure, ends, fingerprints, game_figure, moves_figure,
+from topout.figures import (LADDERS, MUTED, NOTES, PERF, PHASE, SHOW, VERB_COLORS, burden_figure, drawn, ends, fingerprints, game_figure, moves_figure,
                             moves_scale, ranked, series, triangle_figure, triangle_scale)
 
 
@@ -108,7 +108,7 @@ NOBAR = {"displayModeBar": False, "responsive": True}
 
 
 def games_table(data: Data, nav: Nav, names: list[str]):
-    """Every game of these arms, best arm first on the chosen measure: a row per arm, its games as marks on one scale for
+    """Every game of these arms (on the first page, the arms its plot draws), best arm first on the chosen measure: a row per arm, its games as marks on one scale for
     every arm loaded (right is better), and its totals."""
     perf = nav.perf
     label, _, _, fmt = PERF[perf]
@@ -161,7 +161,7 @@ def overview(data: Data, nav: Nav):
              html.Div([segments("perf", {k: v[0] for k, v in PERF.items()}, nav.perf), segments("show", SHOW, nav.show),
                        html.Span(NOTES[nav.show], className="note")], className="ctl"),
              plot),
-        card(NOTES["games"][0], f"Arms best first by {PERF[nav.perf][0]}. Click a name or a game.", legend(), *games_table(data, nav, names))]
+        card(NOTES["games"][0], f"Arms best first by {PERF[nav.perf][0]}. Click a name or a game.", legend(), *games_table(data, nav, drawn(data, names, nav.show, nav.perf)))]
 
 
 def arm_view(data: Data, nav: Nav, name: str, vs: list[str]):
