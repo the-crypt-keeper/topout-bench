@@ -91,9 +91,9 @@ added together; each is a share of its own phase.
 
 | column | reading |
 |---|---|
-| completion tokens | log scale, 16 to 65k. Each half is scaled to its own tallest bar, so compare *shapes and positions*, not heights. Black is cut off |
+| completion tokens | log scale, 16 to 256k. Each half is scaled to its own tallest bar, so compare *shapes and positions*, not heights. Black is cut off |
 | calls / reply | tool calls per reply, 0 to 6+. 0 is a nudge. Each half is on one scale for all the arms drawn |
-| buttons | two strips: planning over execution. Green start, amber left, pink right, dark green rotate, purple drop, red wait |
+| buttons | two strips: planning over execution. Green ▶ start, amber ← left, pink → right, dark green ↻ rotate, purple ↓ drop, red ❚❚ wait; the icon is left out where its share is too narrow for it |
 | replies / piece | both phases together: it is a property of the piece |
 | truncated | share of that phase's decisions (accepted replies and truncated ones), planning over execution |
 | nudged | share of that phase's replies, planning over execution |
@@ -101,12 +101,13 @@ added together; each is a share of its own phase.
 What to look for, with examples above:
 
 - **Where effort goes.** Along a ladder the blue hump slides right. Whether the orange one follows says if the model
-  re-plans while steering (DeepSeek, Inkling, MiMo: long orange tails) or mostly executes (Haiku below max, Flash Next).
+  re-plans while steering (DeepSeek, Inkling: long orange tails) or mostly executes (Haiku below max, Flash Next).
 - **Two ways to start.** Hy4, Inkling and Haiku max answer the paused board with a lone `start` (a planning strip that is
   nearly all green) and steer afterwards. Gemma sends the whole plan in one reply, then mostly `drop`s.
 - **One button at a time or bundled.** A single tall bar at 1 call, or a spread to 6+.
 - **Waiting.** A wide `wait` segment in the execution strip: Inkling has one at every effort.
-- **The cap, in runs before 2026-11-28.** A black bar at the right is the sampler's token limit shaping the arm, and where an arm presses against it its planning was censored ([why](why.md#what-failed-and-how-we-could-tell)); MiMo plans against it constantly. Compare Inkling max with 40k max: the tail moves in from the cap and the rest of the fingerprint stays.
+- **Nudges.** A long nudged bar is an arm that often answers with words and no button; Muse Glimmer xhigh and Swift Inkling
+  do it in both phases. Each nudge costs a `wait`, which shows in the execution strip too.
 
 ## Moves
 

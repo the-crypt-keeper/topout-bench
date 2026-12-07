@@ -18,6 +18,9 @@ from topout.decisions import BINS, CALLS, HIGH, LOW, REPLIES, VERBS
 
 INK, MUTED, GRID, SURFACE, PLAN, EXEC, PIECE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb", "#2a78d6", "#eb6834", "#8a8984"
 VERB_COLORS = ["#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
+# Each button's icon, drawn on its share of the buttons strip where it fits, in a colour that reads on its own.
+ICONS = {"start": "▶", "left": "←", "right": "→", "rotate": "↻", "drop": "↓", "wait": "❚❚"}   # in every common font: no emoji
+ICON_INK = {"start": "#fff", "left": "#0b0b0b", "right": "#0b0b0b", "rotate": "#fff", "drop": "#fff", "wait": "#fff"}
 # Series on the burden plot, in this order, when no more than five are drawn; past five, one colour. A scatter needs every
 # pair told apart: the first four clear the colour-blind and normal-vision floors on every pair, the fifth only with the
 # direct labels the plot carries (dataviz validate_palette.js --pairs all, light surface).
@@ -34,8 +37,7 @@ PERF = {"burden": ("burden", "burden (up is better)", True, ".2f"),
 # What each figure shows, for the page around it and for the title of a still image.
 NOTES = {
     "burden": ("Burden against thinking", "Burden is the dead rows on the board, averaged over the game's turns. A row is dead when "
-               "it has a hole nothing can reach: it cannot clear until dug out. After a top-out, every turn left counts as a full "
-               "board, 20. Whiskers: 95% interval."),
+               "it has a hole nothing can reach: it cannot clear until dug out. Whiskers: 95% interval."),
     "score": ("Score against thinking", "The game's own score at its end. Four lines at once pay the most; a top-out stops scoring. "
               "Whiskers: 95% interval."),
     "seconds": ("Seconds against thinking", "Game time per piece. Thinking is free; presses, gravity and waits spend it. "
@@ -45,8 +47,8 @@ NOTES = {
     "ladders": "A line joins a model's efforts, lowest first.",
     "games": ("Every game", "One mark per game, better to the right: squares alive, circles topped out, the bar is the arm's mean. "
               "Best arm first."),
-    "decisions": ("How each arm decides", "Blue, up: planning replies. Orange, down: execution replies. Black: cut off. Each is a share of its "
-                  "own phase; truncated, of its decisions (out of room: wait pressed). Tokens are scaled to each half's tallest bar, calls to one scale for all arms drawn."),
+    "decisions": ("Decision Style", "Blue, up: planning. Orange, down: execution. Truncated: out of room, so wait was pressed. "
+                  "Nudged: a reply with no tool call."),
     "moves": ("Moves", "Each placement: lines cleared against sealed cells added. Numbers: the column's mean and count."),
 }
 
@@ -221,7 +223,7 @@ def games_figure(data: Data, names: list[str], narrow: bool = False, perf: str =
 def fingerprints(data: Data, names: list[str]) -> go.Figure:
     """One row per arm in seven columns. Each column is one set of bars with a per-row base, so a row costs no traces."""
     cols = ["completion tokens", "calls / reply", "buttons", "replies / piece", "truncated", "nudged"]
-    fig = make_subplots(1, 6, shared_yaxes=True, horizontal_spacing=0.012, subplot_titles=cols,
+    fig = make_subplots(1, 6, shared_yaxes=True, horizontal_spacing=0.022, subplot_titles=cols,
                         column_widths=[2.4, 1.1, 1.7, 1.3, .65, .65])
     rows = {n: -i for i, n in enumerate(names)}
     both = {n: data.arms[n]["both"] for n in names}
@@ -264,7 +266,8 @@ def fingerprints(data: Data, names: list[str]) -> go.Figure:
                 xs.append(sh[v]); ys.append(rows[n] + off); bs.append(sum(sh[w] for w in VERBS[:VERBS.index(v)]))
                 hs.append(f"<b>{n}</b><br>{PHASE[ph]}: {v} {sh[v]:.1%}")
         fig.add_bar(x=xs, y=ys, base=bs, orientation="h", width=.34, marker=dict(color=color, line=dict(color=SURFACE, width=1)),
-                    hovertext=hs, hoverinfo="text", row=1, col=3)
+                    text=[ICONS[v]] * len(xs), textposition="inside", insidetextanchor="middle", textangle=0,
+                    textfont=dict(color=ICON_INK[v], size=12), hovertext=hs, hoverinfo="text", row=1, col=3)
     per = {n: decisions.share(data.arms[n]["per_piece"], range(1, REPLIES + 1)) for n in names}
     ptop = max(max(v) for v in per.values()) or 1
     xs, ys, bs, hs = [], [], [], []
@@ -283,14 +286,13 @@ def fingerprints(data: Data, names: list[str]) -> go.Figure:
                         hovertext=[f"<b>{n}</b><br>{PHASE[ph]}: {x:.1%} of {of} {key}" for n, x in zip(names, v)], hoverinfo="text",
                         row=1, col=col)
         fig.update_xaxes(range=[0, top * 1.9], showticklabels=False, showgrid=False, row=1, col=col)
-    layout(fig, 90 + 74 * len(names), barmode="overlay")
+    layout(fig, 90 + 74 * len(names), barmode="overlay", uniformtext=dict(minsize=10, mode="hide"))   # an icon that does not fit is left out
     fig.update_layout(margin=dict(l=190, t=40, r=12))
     fig.update_annotations(font=dict(size=13, color=INK))
     fig.update_yaxes(tickvals=list(rows.values()), ticktext=names, range=[-len(names) + .45, .55], showgrid=False)
-    caps = sorted({c for n in names for g in data.arms[n]["games"] if (c := g["sampler"].get("max_tokens"))})
-    marks = sorted({16, 256, 1024, 4096, 16384} | {c for c in caps if c > 16384})
+    marks = [16, 256, 1024, 4096, 16384, 65536, 262144]
     fig.update_xaxes(tickvals=[(np.log2(m) - LOW) / (HIGH - LOW) * BINS - .5 for m in marks],
-                     ticktext=[str(m) if m < 1000 else f"{m // 1000}k" for m in marks], range=[-.6, BINS - .4], row=1, col=1)
+                     ticktext=[str(m) if m < 1024 else f"{m // 1024}k" for m in marks], tickangle=0, range=[-.6, BINS - .4], row=1, col=1)
     fig.update_xaxes(tickvals=[0, 1, 3, CALLS], ticktext=["0", "1", "3", f"{CALLS}+"], tickangle=0, range=[-.6, CALLS + .6], row=1, col=2)
     fig.update_xaxes(range=[0, 1], showticklabels=False, row=1, col=3)
     fig.update_xaxes(tickvals=[1, 4, 8, 12, REPLIES], ticktext=["1", "4", "8", "12", f"{REPLIES}+"], range=[.4, REPLIES + .6], row=1, col=4)
@@ -398,4 +400,4 @@ def captioned(fig: go.Figure, title: str, note: str, width: int) -> go.Figure:
 
 
 def verb_key() -> str:
-    return "Buttons: " + ", ".join(f"<span style='color:{c}'>\u25a0</span>\u00a0{v}" for v, c in zip(VERBS, VERB_COLORS)) + "."
+    return "Buttons: " + ", ".join(f"<span style='color:{c}'>\u25a0</span>\u00a0{ICONS[v]}\u00a0{v}" for v, c in zip(VERBS, VERB_COLORS)) + "."

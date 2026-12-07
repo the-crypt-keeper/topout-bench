@@ -23,7 +23,7 @@ from topout.calls import is_reply
 from topout.prompt import BUTTONS
 
 VERBS = list(BUTTONS)
-BINS, LOW, HIGH = 24, 4, 16            # token bins, log2 range
+BINS, LOW, HIGH = 28, 4, 18            # token bins, log2 range: 16 to 256k, two to an octave
 CALLS, REPLIES = 6, 16                 # the last bar of each is "or more"
 
 

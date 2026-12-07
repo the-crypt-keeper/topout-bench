@@ -27,7 +27,7 @@ from dash import ALL, ClientsideFunction, Input, Output, State, dcc, html
 from topout import store
 from topout.data import Data, add_arguments, from_arguments
 from topout.decisions import VERBS
-from topout.figures import (EXEC, INK, LADDERS, MUTED, NOTES, PLAN, PERF, PHASE, SHOW, VERB_COLORS, burden_figure, drawn, ends, fingerprints, game_figure, moves_figure,
+from topout.figures import (EXEC, ICON_INK, ICONS, INK, LADDERS, MUTED, NOTES, PLAN, PERF, PHASE, SHOW, VERB_COLORS, burden_figure, drawn, ends, fingerprints, game_figure, moves_figure,
                             moves_scale, ranked, series)
 
 
@@ -131,9 +131,11 @@ def games_table(data: Data, nav: Nav, names: list[str]):
         (lambda n: [html.Td(dcc.Link(n, href=nav.to(arm=n)), className="arm"), html.Td(strip(n))])
     head = html.Tr([*([html.Th(["arm", scale])] if nav.narrow else [html.Th("arm"), html.Th(scale)]),
                     *[html.Th(t, className="n" + (" on" if k == perf else "")) for k, t, _ in cols],
+                    html.Th("tokens", className="n", title="completion tokens per piece, mean"),
                     html.Th("pieces", className="n"), *[html.Th(f"{k}×", className="n c", title=f"clears of {k} line{'s' * (k > 1)}") for k in (1, 2, 3, 4)]])
     rows = [html.Tr([*first(n),
                      *[html.Td(f"{data.arms[n][k]:{f}}", className="n" + (" on" if k == perf else "")) for k, _, f in cols],
+                     html.Td(f"{data.arms[n]['mean'] / 1000:.1f}k", className="n"),
                      html.Td(f"{data.arms[n]['pieces']:,}", className="n"), *[html.Td(f"{c:,}", className="n c") for c in data.arms[n]["clears"]]])
             for n in ranked(data, names, perf)]
     return [html.P("Swipe sideways for the totals.", className="steer") if nav.narrow else None,
@@ -158,11 +160,18 @@ def overview(data: Data, nav: Nav):
     return [
         dcc.Link(f"Compare these {len(names)} side by side", href=nav.to(arm=names[0], vs="~".join(names[1:])), className="btn go")
         if 2 <= len(nav.picked) <= MOST else None,
-        card(title, note,
+        card(title, f"{note} Hover or click any point to dive deeper.",
              html.Div([segments("perf", {k: v[0] for k, v in PERF.items()}, nav.perf), segments("show", SHOW, nav.show),
                        html.Span(NOTES[nav.show], className="note")], className="ctl"),
              plot),
         card(NOTES["games"][0], f"Arms best first by {PERF[nav.perf][0]}. Click a name or a game.", legend(), *games_table(data, nav, drawn(data, names, nav.show, nav.perf)))]
+
+
+def decision_note():
+    """Decision Style's lead: the two phases in their colours, and the two ways a turn goes wrong."""
+    c = lambda text, color: html.B(text, style={"color": color})
+    return html.P([c("Planning", PLAN), " up, ", c("execution", EXEC), " down. ", html.B("Truncated"), ": out of room, so wait was "
+                   "pressed. ", html.B("Nudged"), ": a reply with no tool call."])
 
 
 def arm_view(data: Data, nav: Nav, name: str, vs: list[str]):
@@ -191,9 +200,10 @@ def arm_view(data: Data, nav: Nav, name: str, vs: list[str]):
                     dcc.Store(id="arm-data", data=payload), dcc.Interval(id="tick", interval=200, disabled=True)], className="ctl scrub")
     about = ("Every game at the same piece, best burden first. Orange cells are sealed. Faded games have ended. Click one.")
     moves = NOTES["moves"][1]
-    how = card("How it decides" if not several else "How they decide", NOTES["decisions"][1],
-               html.Div(["buttons: "] + [html.Span([html.I(style={"background": c}), v], className="key") for v, c in zip(VERBS, VERB_COLORS)]),
-               wide_graph(fingerprints(data, names), nav))
+    how = html.Div([html.H2("Decision Style"), decision_note(),
+                    html.Div([html.Span([html.I(ICONS[v], style={"background": c, "color": ICON_INK[v]}), v], className="key")
+                              for v, c in zip(VERBS, VERB_COLORS)], className="keys"),
+                    wide_graph(fingerprints(data, names), nav)], className="card")
     if not several:
         boards, mv, numbers = cols[0]
         return head + [html.Div(numbers, className="card"), how,

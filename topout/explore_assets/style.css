@@ -62,3 +62,4 @@ table.games.narrow{min-width:640px}.games.narrow td.arm{position:static;width:30
 .legend.key2{margin:0 0 2px;gap:2px 12px}.legend.key2 i{position:static;width:10px;height:10px;margin:0;border:0;border-radius:2px}
 .legend.key2 b{font-weight:600;font-size:13px}.legend.key2 .gap{margin-left:6px}
 .game-fig .js-plotly-plot{touch-action:pan-y;cursor:ew-resize}
+.keys{margin:2px 0 4px}.keys .key i{width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-style:normal;border-radius:3px;vertical-align:middle;margin-right:5px}
