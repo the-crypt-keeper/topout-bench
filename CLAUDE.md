@@ -76,7 +76,8 @@ whether games still replay. Piece search: held off.
 
 Static, self-contained, served as the root of topoutbench.com (`python3 -m http.server -d www` to look). It follows
 reasonscape's `www/index.html` style. Same rule as the docs: no moving figures; `img/` are snapshots, the docs' too: `topout-plot --bare`, the page around them giving title and note. `replay.js` holds two
-recorded games' boards.
+recorded games' boards. It links to the live Explorer at `/explorer/`. "How a model plays" is a real piece's conversation (piece
+31 of a Claude Haiku 5.5 medium game), generated from its journal and pasted in, never typed.
 
 ## Working here
 
