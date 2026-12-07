@@ -26,6 +26,42 @@ window.dash_clientside = window.dash_clientside || {};
     const e = document.getElementById(id);
     if (e) f(e); else if (tries) setTimeout(() => when(id, f, tries - 1), 25);
   }
+  // Phones: a tap is the only hover there is, so tapping a plot point or a game's mark peeks at it (a bar at the bottom
+  // with an Open button) instead of leaving the page; tapping the same thing again opens it.
+  const phone = () => window.matchMedia("(max-width: 800px)").matches;
+  function go(href) {                        // as a dcc.Link navigates: no reload
+    window.history.pushState({}, "", href);
+    window.dispatchEvent(new CustomEvent("_dashprivate_pushstate"));
+  }
+  let peeked = null;
+  function peek(p) {
+    const bar = document.getElementById("peek");
+    if (!bar) return;
+    if (!p) { bar.hidden = true; peeked = null; return; }
+    bar.replaceChildren();
+    const words = document.createElement("div"), b = document.createElement("b"), t = document.createElement("span");
+    b.textContent = p.title; t.textContent = p.text; words.append(b, t);
+    const open = document.createElement("a"), close = document.createElement("button");
+    open.textContent = "Open"; open.href = p.href; open.className = "btn open";
+    open.onclick = e => { e.preventDefault(); peek(null); go(p.href); };
+    close.textContent = "×"; close.className = "close"; close.setAttribute("aria-label", "close");
+    close.onclick = () => peek(null);
+    bar.append(words, open, close);
+    bar.hidden = false;
+    peeked = p.href;
+  }
+  document.addEventListener("click", e => {    // a game's mark in the table
+    const a = e.target.closest && e.target.closest(".strip a");
+    if (!a || !phone()) return;
+    const href = a.getAttribute("href");
+    if (peeked === href) { peek(null); return; }  // the second tap: let the link open it
+    e.preventDefault(); e.stopPropagation();
+    const row = a.closest("tr"), name = row && row.querySelector("td.arm a");
+    peek({title: name ? name.textContent : "", text: a.title, href});
+  }, true);
+  window.addEventListener("_dashprivate_pushstate", () => peek(null));
+  window.addEventListener("popstate", () => peek(null));
+
   window.dash_clientside.topout = {
     arm: function (k, data) {               // every game's board at piece k
       if (!data) return "";
@@ -60,6 +96,13 @@ window.dash_clientside = window.dash_clientside || {};
       const nu = window.dash_clientside.no_update;
       if (!clicks) return [nu, nu, nu];
       return disabled ? [false, "Pause", k >= max ? 1 : nu] : [true, "Play", nu];
+    },
+    peek: function (p) {                     // a plot point tapped on a phone (the server fills in what it says)
+      if (p) {
+        if (peeked === p.href) { peek(null); go(p.href); }
+        else peek(p);
+      }
+      return "";
     },
     video: function (game) {                 // the game page's player: nes/worker.js plays, this drives it
       if (!game) return "";

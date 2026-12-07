@@ -168,11 +168,11 @@ def overview(data: Data, nav: Nav):
     return [
         dcc.Link(f"Compare these {len(names)} side by side", href=nav.to(arm=names[0], vs="~".join(names[1:])), className="btn go")
         if 2 <= len(nav.picked) <= MOST else None,
-        card(title, f"{note} Hover or click any point to dive deeper.",
+        card(title, f"{note} " + ("Tap any point to see it." if nav.narrow else "Hover or click any point to dive deeper."),
              html.Div([segments("perf", {k: v[0] for k, v in PERF.items()}, nav.perf), segments("show", SHOW, nav.show),
                        html.Span(NOTES[nav.show], className="note")], className="ctl"),
              plot),
-        card(NOTES["games"][0], f"Arms best first by {PERF[nav.perf][0]}. Click a name or a game.", legend(), *games_table(data, nav, drawn(data, names, nav.show, nav.perf)))]
+        card(NOTES["games"][0], f"Arms best first by {PERF[nav.perf][0]}. " + ("Tap a name, or a game to see it." if nav.narrow else "Click a name or a game."), legend(), *games_table(data, nav, drawn(data, names, nav.show, nav.perf)))]
 
 
 def decision_note():
@@ -223,7 +223,7 @@ def arm_view(data: Data, nav: Nav, name: str, vs: list[str]):
     return head + [
         html.P("Arms are stacked here; a larger screen puts them beside each other.", className="steer") if nav.narrow else None,
         side([c[2] for c in cols]),
-        card(NOTES["games"][0], f"Best first by {PERF[nav.perf][0]}. Click a game.", legend(), *games_table(data, nav, names)), how,
+        card(NOTES["games"][0], f"Best first by {PERF[nav.perf][0]}. " + ("Tap a game to see it." if nav.narrow else "Click a game."), legend(), *games_table(data, nav, names)), how,
         html.Div([html.P(about), ctl], className="card stick"),
         side([html.Div(c[0], className="boards small") for c in cols]),
         html.P(moves + " One scale for all.", className="note"), side([c[1] for c in cols])]
@@ -328,7 +328,8 @@ def build(data: Data, prefix: str = "/") -> dash.Dash:
                     assets_path_ignore=["^nes$"])               # the emulator: loaded by the game page's player, not every page
     pick = dcc.Dropdown([{"label": n, "value": n} for n in data.arms], [], id="pick", multi=True, placeholder="All arms. Type to filter.")
     choice = html.Div([pick, html.Span(f"{data.skipped} games still running, not shown") if data.skipped else None], id="filter")
-    app.layout = html.Div([dcc.Location(id="url", refresh="callback-nav"), dcc.Store(id="narrow"),
+    app.layout = html.Div([dcc.Location(id="url", refresh="callback-nav"), dcc.Store(id="narrow"), dcc.Store(id="peek-data"),
+                           html.Div(id="peek", hidden=True), html.Span(id="peek-sink"),
                            html.Div(dcc.Link("Topout Explorer", href=PREFIX), id="bar"), choice, html.Div(id="main")], id="app")
 
     # the address is the only state: the filter shows it (on the first level only), and changing the filter changes it
@@ -374,14 +375,23 @@ def build(data: Data, prefix: str = "/") -> dash.Dash:
         nav = Nav(data, query(search))
         return dash.no_update if (nav.show, nav.perf) == (show, perf) else search_of(nav.to(show=show, perf=perf))
 
-    @app.callback(Output("url", "search", allow_duplicate=True), Input({"kind": "to-arm", "i": ALL}, "clickData"),
-                  State("url", "search"), prevent_initial_call=True)
-    def click(_arm, search):
+    @app.callback(Output("url", "search", allow_duplicate=True), Output("peek-data", "data"), Input({"kind": "to-arm", "i": ALL}, "clickData"),
+                  State("url", "search"), State("narrow", "data"), prevent_initial_call=True)
+    def click(_arm, search, narrow):
+        """A click on a point opens its arm. On a phone a tap is the only hover there is, so it peeks instead: the arm's
+        numbers in a bar, and a button that opens it."""
         t, hit = dash.ctx.triggered_id, dash.ctx.triggered[0]["value"]
         if not t or not hit or (c := hit["points"][0].get("customdata")) is None:
-            return dash.no_update
+            return dash.no_update, dash.no_update
         nav = Nav(data, query(search))
-        return search_of(nav.to(arm=c))
+        if not narrow:
+            return search_of(nav.to(arm=c)), dash.no_update
+        a = data.arms[c]
+        label, _, _, fmt = PERF[nav.perf]
+        lo, hi = a["ci"][nav.perf]
+        return dash.no_update, {"title": c, "href": nav.to(arm=c),
+                                "text": f"{label} {a[nav.perf]:{fmt}} [{lo:{fmt}}, {hi:{fmt}}] · {a['mean'] / 1000:.1f}k tokens per piece · "
+                                        f"{a['reached']} of {len(a['games'])} alive"}
 
     js = lambda f: ClientsideFunction("topout", f)
     app.clientside_callback(js("arm"), Output("k-label", "children"), Input("k", "value"), Input("arm-data", "data"))
@@ -394,6 +404,7 @@ def build(data: Data, prefix: str = "/") -> dash.Dash:
     app.clientside_callback(js("top"), Output("bar", "title"), Input("url", "search"))
     app.clientside_callback(js("boards"), Output("boards-sink", "children"), Input("boards-data", "data"))
     app.clientside_callback(js("video"), Output("video-sink", "children"), Input("replay-data", "data"))
+    app.clientside_callback(js("peek"), Output("peek-sink", "children"), Input("peek-data", "data"))
     return app
 
 

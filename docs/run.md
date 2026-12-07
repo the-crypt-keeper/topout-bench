@@ -78,7 +78,7 @@ Finished games are digested into a cache (`--cache`, by default `~/.cache/topout
 the code that computes it changes, and deleting the cache loses nothing. 
 
 The address holds the whole view, so a view is a link, and Back works. There is no login: `--host 0.0.0.0` shows it to
-everyone on your network. It works on a phone; a larger screen is better for the fingerprints and for comparing arms.
+everyone on your network. It works on a phone, where a tap on a point or a game shows it in a bar with an Open button (a second tap opens it); a larger screen is better for the fingerprints and for comparing arms.
 
 `--prefix /explorer/` mounts it under a path, as topoutbench.com does: its pages, callbacks, assets and every link it
 makes live under `/explorer/`, so a reverse proxy passes the path through unchanged (`location /explorer/ { proxy_pass

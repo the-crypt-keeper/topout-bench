@@ -67,7 +67,8 @@ Dash on waitress, reading a local dataset through `topout/store.py` (a cache tha
 Levels: arms > arm (up to 4 side by side on one scrubber and scale) > game > piece. The first page's filter changes what is drawn, never
 what a number means. The address is the only state; `dcc.Location` needs `refresh="callback-nav"` or every choice reloads
 the page. Every link comes from `link()` and starts with `PREFIX` (`--prefix`, `/explorer/` on the site); a callback that sets
-the address returns `search_of(...)`, never a hand-made path. Phones get their own figures (`narrow`), with a line steering to a larger screen where that costs something.
+the address returns `search_of(...)`, never a hand-made path. Phones get their own figures (`narrow`), with a line steering to a larger screen where that costs something. On a phone a tap
+is the only hover: tapping a plot point or a game mark peeks (the `#peek` bar, boards.js), and a second tap opens it.
 Board colours and the flood in explore_assets/boards.js mirror topout/ledger.py. The game page plays the game in
 nes-py compiled to WebAssembly (`nes-py-wasm/` builds the checked-in `explore_assets/nes/nes.js`; `nes/tetris.js` mirrors
 gym-tetris's start and topout-video's replay checks, `nes/worker.js` plays). Change any of them and `tests/test_replay.py` says
