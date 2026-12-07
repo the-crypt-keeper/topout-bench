@@ -43,7 +43,7 @@ NOTES = {
     "performance": "Each model's best arm.",
     "cost": "Each model's arm nearest the top left: the best play for the fewest tokens.",
     "ladders": "A line joins a model's efforts, lowest first.",
-    "games": ("Every game", "One mark per game, better to the right: squares reached the end, circles topped out, the bar is the arm's mean. "
+    "games": ("Every game", "One mark per game, better to the right: squares alive, circles topped out, the bar is the arm's mean. "
               "Best arm first."),
     "decisions": ("How each arm decides", "Blue, up: planning replies. Orange, down: execution replies. Black: truncated. Each is a share of its "
                   "own phase; lost, of its decisions (out of room, or in older runs every capped attempt truncated; wait pressed). Tokens are scaled to each half's tallest bar, calls to one scale for all arms drawn."),
@@ -175,7 +175,7 @@ def burden_figure(data: Data, names: list[str], show: str, narrow: bool = False,
             error_y=dict(type="data", symmetric=False, array=[a["ci"][perf][1] - a[perf] for a in As],
                          arrayminus=[a[perf] - a["ci"][perf][0] for a in As], color=hue[key], thickness=1.3, width=4),
             hovertext=[f"<b>{n}</b><br>{label} {a[perf]:{fmt}} [{a['ci'][perf][0]:{fmt}}, {a['ci'][perf][1]:{fmt}}]<br>tokens per piece: "
-                       f"{a['mean']:,.0f}<br>{a['reached']} of {len(a['games'])} reached the end"
+                       f"{a['mean']:,.0f}<br>{a['reached']} of {len(a['games'])} alive"
                        for n, a in zip(ns, As)], hoverinfo="text")
     fig.update_xaxes(type="log", title="completion tokens per piece, mean (log)", tickvals=[t * 10 ** e for e in range(2, 6) for t in (1, 2, 5)],
                      ticktext=[f"{t * 10 ** e / 1000:g}k" for e in range(2, 6) for t in (1, 2, 5)])
@@ -198,7 +198,7 @@ def games_figure(data: Data, names: list[str], narrow: bool = False, perf: str =
     label, title, less, fmt = PERF[perf]
     names = ranked(data, names, perf)
     fig, rng = go.Figure(), np.random.default_rng(0)
-    for survived, symbol, color, what in ((True, "square-open", PLAN, "reached the end"),
+    for survived, symbol, color, what in ((True, "square-open", PLAN, "alive"),
                                           (False, "circle-open", EXEC, "topped out")):
         rows = [(i, n, g) for i, n in enumerate(names) for g in data.arms[n]["games"] if g["survived"] == survived]
         fig.add_scatter(x=[g[perf] for *_, g in rows], y=[i + rng.uniform(-.22, .22) for i, _, _ in rows],

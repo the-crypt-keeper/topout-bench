@@ -33,7 +33,7 @@ window.dash_clientside = window.dash_clientside || {};
         const last = g.boards.length, at = Math.min(k, last) - 1;
         when(`b-${j}-${i}`, cv => draw(cv, g.boards[at]));
         when(`g-${j}-${i}`, a => { a.className = k > last ? "over" : ""; });
-        when(`t-${j}-${i}`, t => { t.textContent = k > last ? (g.survived ? "finished" : "out at " + last) : "lines " + g.lines[at]; });
+        when(`t-${j}-${i}`, t => { t.textContent = k > last ? (g.survived ? "alive" : "out at " + last) : "lines " + g.lines[at]; });
       }));
       return "piece " + k;
     },
@@ -77,9 +77,9 @@ window.dash_clientside = window.dash_clientside || {};
         const fig = () => document.querySelector(".game-fig .js-plotly-plot");
         const mark = f => {
           const t = game.ticks[tickAt(f)];
-          $("v-label").textContent = `piece ${t[2]} · lines ${t[3]}` + (f > P.checked ? " · checking up to here…" : "");
+          $("v-label").textContent = `piece ${t[2]} · lines ${t[3]}` + (f > P.checked ? " · verifying up to here…" : "");
           const open = $("v-open");
-          if (open) { open.textContent = `Open piece ${t[2]}: its thinking and presses`; open.dataset.piece = t[2]; }
+          if (open) { open.textContent = `Open piece ${t[2]}`; open.dataset.piece = t[2]; }
           if (t[2] !== P.piece && fig() && window.Plotly) {
             P.piece = t[2];
             Plotly.relayout(fig(), {shapes: [{type: "line", xref: "x", yref: "paper", x0: t[2], x1: t[2], y0: 0, y1: 1, line: {color: "#0b0b0b", width: 1.5}}]});
@@ -88,7 +88,7 @@ window.dash_clientside = window.dash_clientside || {};
         const seek = f => { worker.postMessage({seek: f}); range.value = f; mark(f); };
         worker.onerror = e => { $("v-note").textContent = "The player failed to start: " + e.message; };
         worker.onmessage = ({data: m}) => {
-          if (m.ready) { $("v-play").disabled = false; range.disabled = false; $("v-note").textContent = "Played back in the emulator from the journal's buttons, and checked against it at every press. The shaded part of the bar is checked."; }
+          if (m.ready) { $("v-play").disabled = false; range.disabled = false; $("v-note").textContent = "Played back from the journal, with verification. Shaded: verified so far."; }
           if (m.at !== undefined) {
             if (!P.dragging) { range.value = m.at; mark(m.at); }
             P.checked = m.checked;
@@ -98,7 +98,7 @@ window.dash_clientside = window.dash_clientside || {};
           if (m.error) $("v-note").textContent = typeof m.error === "string" ? "Could not play this game: " + m.error :
             `The replay leaves the journal at piece ${game.ticks[m.error.tick][2]} (${m.error.why}), so it stops there.`;
         };
-        $("v-note").textContent = "Fetching the emulator, and the game's ROM from gym-tetris on PyPI…";
+        $("v-note").textContent = "Loading the emulator and ROM…";
         const off = canvas.transferControlToOffscreen();
         worker.postMessage({init: {canvas: off, game, base}}, [off]);
         $("v-play").onclick = () => worker.postMessage({play: !P.playing});

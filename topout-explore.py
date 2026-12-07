@@ -8,7 +8,7 @@ use (topout/ledger.py, topout/decisions.py), and every figure is topout-plot's (
 the browser the game's buttons and checks (store.replay), never the ROM: the page fetches that from PyPI itself.
 
 Four levels, each a click from the last: the arms (performance against tokens, and every game in a table), one arm
-(how it decides, its games scrubbed together, its moves), one game (played again in the browser's emulator, its tokens, damage and boards),
+(how it decides, its games scrubbed together, its moves), one game (its replay, tokens, damage and boards),
 one piece (every reply: thinking, calls, presses). The first level's filter chooses which arms it draws (none chosen is
 all): it changes what is drawn, never what a number means. The address holds the whole selection, so a view is a link.
 """
@@ -121,7 +121,7 @@ def games_table(data: Data, nav: Nav, names: list[str]):
     def strip(n):
         a = data.arms[n]
         marks = [dcc.Link("", className="end" if g["survived"] else "out", href=nav.to(arm=n, game=g["key"]),
-                          title=f"game {g['key']}: {label} {g[perf]:{fmt}}, {'reached the end' if g['survived'] else f'out at piece {len(g['pieces'])}'}",
+                          title=f"game {g['key']}: {label} {g[perf]:{fmt}}, {'alive' if g['survived'] else f'out at piece {len(g['pieces'])}'}",
                           style={"left": at(g[perf]), "top": f"{50 + rng.uniform(-22, 22):.0f}%"}) for g in a["games"]]
         return html.Div([html.I(style={"left": at(a[perf])}, title=f"mean {a[perf]:{fmt}}"), *marks], className="strip")
 
@@ -142,7 +142,7 @@ def games_table(data: Data, nav: Nav, names: list[str]):
 
 def legend():
     """The table's marks, drawn as they are in it."""
-    return html.Div([html.Span([html.I(className="end"), "reached the end"]), html.Span([html.I(className="out"), "topped out"]),
+    return html.Div([html.Span([html.I(className="end"), "alive"]), html.Span([html.I(className="out"), "topped out"]),
                      html.Span([html.I(className="mean"), "the arm's mean"]), html.Span("×: lines cleared at once")], className="legend")
 
 
@@ -181,7 +181,7 @@ def arm_view(data: Data, nav: Nav, name: str, vs: list[str]):
         return boards, graph(moves_figure(a["games"], scale, nav.narrow)), \
             nums(("burden", f"{a['burden']:.2f}"), ("95% interval", f"{a['ci']['burden'][0]:.2f} to {a['ci']['burden'][1]:.2f}"),
                  ("tokens per piece", f"{a['mean']:,.0f}"),
-                 ("reached the end", f"{a['reached']} of {len(a['games'])}"))
+                 ("alive", f"{a['reached']} of {len(a['games'])}"))
     cols = [column(j, n, a) for j, (n, a) in enumerate(zip(names, arms))]
     others = [n for n in data.arms if n != name]
     head = [crumbs(("All arms", nav.to()), (" vs ".join(names), None)),
@@ -197,7 +197,7 @@ def arm_view(data: Data, nav: Nav, name: str, vs: list[str]):
     if not several:
         boards, mv, numbers = cols[0]
         return head + [html.Div(numbers, className="card"), how,
-                       html.Div([html.H2("Its games, together"), html.P(about), ctl, html.Div(boards, className="boards" + (" small" if nav.narrow else ""))], className="card"),
+                       html.Div([html.H2("All games"), html.P(about), ctl, html.Div(boards, className="boards" + (" small" if nav.narrow else ""))], className="card"),
                        card(NOTES["moves"][0], moves, mv)]
     title = lambda n, j: html.H2(dcc.Link(n, href=nav.to(arm=n)))
     side = lambda cells: html.Div([html.Div([title(n, j), *([c] if not isinstance(c, list) else c)], className="card")
@@ -221,19 +221,19 @@ def game_view(data: Data, nav: Nav, name: str, key: str):
     return [
         crumbs(("All arms", nav.to()), (name, nav.to(arm=name)), (f"game {key}", None)), html.Div(step, className="ctl"),
         html.Div(nums(("burden", f"{g['burden']:.2f}"), ("pieces", len(g["pieces"])), ("lines", g["lines"]),
-                      ("ended", "reached the end" if g["survived"] else "topped out"),
+                      ("end", "alive" if g["survived"] else "topped out"),
                       ("truncated replies", sum(p["truncated"] for p in g["pieces"])), ("nudges", sum(p["nudged"] for p in g["pieces"])),
                       ("lost decisions", sum(p["lost"] for p in g["pieces"])),
                       ("score", f"{g['score']:,}"), ("seconds per piece", f"{g['seconds']:.2f}")), className="card"),
-        html.Div([html.H2("The game, played again"),
-                  html.P("Played back in the emulator from the journal's buttons, and checked against it at every press.", id="v-note"),
+        html.Div([html.H2("Replay"),
+                  html.P("Played back from the journal, with verification.", id="v-note"),
                   html.Div([html.Canvas(id="video", width=256, height=240),
                             html.Div([html.Div([html.Button("Play", id="v-play", className="btn", disabled=True),
                                                 *[html.Button(f"{x}×", className="btn v-speed" + (" on" if x == 1 else ""), **{"data-speed": x}) for x in (1, 2, 4)]],
                                                className="ctl"),
                                       html.Div(id="v-bar"), html.B(id="v-label"), html.A(id="v-open", href="#")], className="v-side")], className="player"),
                   dcc.Store(id="replay-data", data=store.replay(Path(g["path"]))), html.Span(id="video-sink")], className="card"),
-        card("Tokens, and the board", "Blue planning, orange execution; crosses truncated, red triangles nudged, diamonds lost decisions. Below: dead (orange) and live (pale) rows "
+        card("Tokens and damage", "Blue planning, orange execution; crosses truncated, red triangles nudged, diamonds lost decisions. Below: dead (orange) and live (pale) rows "
              "on the board each piece spawned into. Click a piece to play from it; the line is the piece on screen.",
              html.Div(dcc.Graph(figure=game_figure(g, nav.narrow), config=NOBAR), className="game-fig")),
         card("Every board", "As each piece spawned. Click one.", html.Div(boards, className="boards" + (" small" if nav.narrow else "")),

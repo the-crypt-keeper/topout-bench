@@ -25,7 +25,7 @@ Explorer and in `topout-plot`.
 | **lost** | a decision the model ran out of room for (in older runs, one whose every capped attempt was truncated): `wait` was pressed and the piece's conversation started over |
 | **score** | the game's own, at its end. A four-line clear pays far more per line than a single |
 | **seconds per piece** | game time per piece. Thinking costs none: it is spent by presses and by gravity, and `wait` costs the most |
-| **reached the end** | all 100 pieces placed. Otherwise the game **topped out** |
+| **alive** | all 100 pieces placed: the game reached the end. Otherwise it **topped out** |
 
 ## A ten minute tour
 
@@ -72,7 +72,7 @@ never played.
 ![games](../www/img/games.png)
 
 A table, one row per arm the plot above draws (one per model, or every arm), best first on the measure chosen above (burden, score or seconds per piece). Each row's strip has
-one mark per game on that measure, better to the right: **squares** reached the end, **circles** topped out, the bar is the
+one mark per game on that measure, better to the right: **squares** alive, **circles** topped out, the bar is the
 arm's mean. Every row shares one scale, set by every game loaded, so the filter never moves it. This is the comparison itself;
 the interval above is a summary of it. Click a name for the arm, a mark for the game.
 
@@ -124,9 +124,9 @@ placements, log, one range for all panels. The numbers are each column's mean ch
 
 ![one piece](../www/img/explore-piece.png)
 
-A **game** page first plays the game again: the real NES screen, in your browser, from the journal's buttons. The emulator is
+A **game** page opens on its **replay**: the real NES screen, in your browser, from the journal's buttons. The emulator is
 the one that played it (nes-py, compiled to WebAssembly), and every press is checked against the journal as it plays; the
-shaded part of the bar is what has been checked, and a seek past it waits for the check. Click a piece on the chart below to
+shaded part of the bar is what has been verified, and a seek past it waits for it. Click a piece on the chart below to
 play from it; a line marks the piece on screen. The ROM comes from gym-tetris on PyPI, fetched by the page.
 
 It then plots its tokens per piece (planning and execution), where it was truncated, nudged or lost a decision, dead and live rows
