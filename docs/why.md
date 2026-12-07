@@ -259,13 +259,16 @@ hand, except one whose name could be established exactly.
 ## Prior art
 
 **Dead rows are a known feature with one word changed.** "Rows with holes" is one of the features Thiery & Scherrer's BCTS
-(ICGA Journal, 2009) added to Dellacherie's six (reported by Fahey, 2003). In later tunings of that set it carries the heaviest
-negative weight of all (Gabillon, Ghavamzadeh & Scherrer, NIPS 2013, Table 2). A dead row is that feature with *hole* meaning
-sealed instead of covered.
+(ICGA Journal, 2009) added to Dellacherie's six (reported by Fahey, 2003), with "a hole is an empty cell covered by a full
+cell". Their tuned controller gives it the heaviest weight of all its features, and later tunings of the same set do too
+(Gabillon, Ghavamzadeh & Scherrer, NIPS 2013, Table 2). A dead row is that feature with *hole* meaning sealed instead of
+covered.
 
 **Those papers play a simpler game.** A move there is a rotation and a column, then a straight drop: at most 32 actions a
-piece, with no slides, tucks or spins (Algorta & Şimşek's survey names the omission). In that game a covered cell can never be
-filled, so "covered" means "unfillable", and their hole is the right one. NES Tetris lets a piece slide under an overhang, so a
+piece, with no slides, tucks or spins. Thiery & Scherrer say so themselves: under this simplification "it becomes impossible
+to fill a 'hole' by letting the current piece fall and then moving it horizontally", which they set aside because controllers
+of the day did not exploit it either. In that game a covered cell can never be filled, so "covered" means "unfillable", and
+their hole is the right one. NES Tetris lets a piece slide under an overhang, so a
 covered cell beside an open column is not dead. The flood carries their meaning into our game. Allowed to move only down, it
 counts exactly their holes; allowed left and right as well, it follows slides.
 

@@ -47,7 +47,7 @@ hosted APIs).
 
 Burden counts **dead rows**: rows holding an empty cell that no piece can slide into until whatever covers it is cleared.
 The idea is not ours. It is "rows with holes", a feature Thiery & Scherrer added to Dellacherie's evaluator in their BCTS
-controller (2009), and one of the most heavily weighted in that line of work. We differ from it in two ways:
+controller (2009), and the feature their tuned controller weights most heavily. We differ from it in two ways:
 
 - **The rules.** Those papers play a simplified Tetris where a piece rotates, picks a column and drops straight down, so a
   hole is any empty cell with something above it. NES Tetris lets a piece slide under an overhang, so we find holes with a
