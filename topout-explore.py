@@ -7,7 +7,7 @@ app until stopped. Writes only its cache (--cache). Every number is computed by 
 use (topout/ledger.py, topout/decisions.py), and every figure is topout-plot's (topout/figures.py).
 
 Four levels, each a click from the last: the arms (performance against tokens, and every game in a table), one arm
-(its games scrubbed together beside the triangle, its moves, how it decides), one game (its boards, tokens and damage),
+(how it decides, its games scrubbed together, its moves), one game (its boards, tokens and damage),
 one piece (every reply: thinking, calls, presses). The first level's filter chooses which arms it draws (none chosen is
 all): it changes what is drawn, never what a number means. The address holds the whole selection, so a view is a link.
 """
@@ -27,7 +27,7 @@ from topout import store
 from topout.data import Data, add_arguments, from_arguments
 from topout.decisions import VERBS
 from topout.figures import (LADDERS, MUTED, NOTES, PERF, PHASE, SHOW, VERB_COLORS, burden_figure, drawn, ends, fingerprints, game_figure, moves_figure,
-                            moves_scale, ranked, series, triangle_figure, triangle_scale)
+                            moves_scale, ranked, series)
 
 
 def query(search: str | None) -> dict[str, str]:
@@ -169,17 +169,15 @@ def arm_view(data: Data, nav: Nav, name: str, vs: list[str]):
     names = list(dict.fromkeys([name, *vs]))[:MOST]
     arms = [data.arms[n] for n in names]
     several = len(names) > 1
-    payload = {"arms": [{"games": [dict(boards=[p["board"] for p in g["pieces"]], live=[p["live"] for p in g["pieces"]],
-                                        dead=[p["dead"] for p in g["pieces"]], lines=[p["lines"] for p in g["pieces"]],
+    payload = {"arms": [{"games": [dict(boards=[p["board"] for p in g["pieces"]], lines=[p["lines"] for p in g["pieces"]],
                                         survived=g["survived"]) for g in a["games"]]} for a in arms]}
     size = 50 if several or nav.narrow else 80
-    scale, tri_scale = moves_scale([a["games"] for a in arms]), triangle_scale([a["games"] for a in arms])
+    scale = moves_scale([a["games"] for a in arms])
 
     def column(j, n, a):
         boards = [dcc.Link([html.Canvas(id=f"b-{j}-{i}", width=size, height=2 * size), html.Span(id=f"t-{j}-{i}")], id=f"g-{j}-{i}",
                            href=nav.to(arm=n, game=g["key"])) for i, g in enumerate(a["games"])]
-        return boards, graph(triangle_figure(a["games"], tri_scale, ends=False, narrow=nav.narrow), id={"kind": "triangle", "i": j}), \
-            graph(moves_figure(a["games"], scale, nav.narrow)), \
+        return boards, graph(moves_figure(a["games"], scale, nav.narrow)), \
             nums(("burden", f"{a['burden']:.2f}"), ("95% interval", f"{a['ci']['burden'][0]:.2f} to {a['ci']['burden'][1]:.2f}"),
                  ("tokens per piece", f"{a['mean']:,.0f}"),
                  ("reached the end", f"{a['reached']} of {len(a['games'])}"))
@@ -191,27 +189,25 @@ def arm_view(data: Data, nav: Nav, name: str, vs: list[str]):
                     html.Div(dcc.Slider(1, data.turns, 1, value=min(40, data.turns), id="k", marks=None, updatemode="drag"), className="grow"),
                     dcc.Store(id="arm-data", data=payload), dcc.Interval(id="tick", interval=200, disabled=True)], className="ctl scrub")
     about = ("Every game at the same piece, best burden first. Orange cells are sealed. Faded games have ended. Click one.")
-    triangle = NOTES["triangle"][1] + " The cells fill in up to the piece above. Rings: games still going."
     moves = NOTES["moves"][1]
     how = card("How it decides" if not several else "How they decide", NOTES["decisions"][1],
                html.Div(["buttons: "] + [html.Span([html.I(style={"background": c}), v], className="key") for v, c in zip(VERBS, VERB_COLORS)]),
                wide_graph(fingerprints(data, names), nav))
     if not several:
-        boards, tri, mv, numbers = cols[0]
-        return head + [html.Div(numbers, className="card"),
+        boards, mv, numbers = cols[0]
+        return head + [html.Div(numbers, className="card"), how,
                        html.Div([html.H2("Its games, together"), html.P(about), ctl, html.Div(boards, className="boards" + (" small" if nav.narrow else ""))], className="card"),
-                       html.Div([card(NOTES["triangle"][0], triangle, tri), card(NOTES["moves"][0], moves, mv)], className="row"), how]
+                       card(NOTES["moves"][0], moves, mv)]
     title = lambda n, j: html.H2(dcc.Link(n, href=nav.to(arm=n)))
     side = lambda cells: html.Div([html.Div([title(n, j), *([c] if not isinstance(c, list) else c)], className="card")
                                    for j, (n, c) in enumerate(zip(names, cells))], className=f"side n{len(names)}")
     return head + [
         html.P("Arms are stacked here; a larger screen puts them beside each other.", className="steer") if nav.narrow else None,
-        side([c[3] for c in cols]),
-        card(NOTES["games"][0], f"Best first by {PERF[nav.perf][0]}. Click a game.", legend(), *games_table(data, nav, names)),
+        side([c[2] for c in cols]),
+        card(NOTES["games"][0], f"Best first by {PERF[nav.perf][0]}. Click a game.", legend(), *games_table(data, nav, names)), how,
         html.Div([html.P(about), ctl], className="card stick"),
         side([html.Div(c[0], className="boards small") for c in cols]),
-        html.P(triangle, className="note"), side([c[1] for c in cols]),
-        html.P(moves + " One scale for all.", className="note"), side([c[2] for c in cols]), how]
+        html.P(moves + " One scale for all.", className="note"), side([c[1] for c in cols])]
 
 
 def game_view(data: Data, nav: Nav, name: str, key: str):
@@ -345,8 +341,7 @@ def build(data: Data) -> dash.Dash:
         return nav.to(arm=name, game=key, piece=c)[1:]
 
     js = lambda f: ClientsideFunction("topout", f)
-    app.clientside_callback(js("arm"), Output({"kind": "triangle", "i": ALL}, "figure"), Output("k-label", "children"), Input("k", "value"), Input("arm-data", "data"),
-                            State({"kind": "triangle", "i": ALL}, "figure"))
+    app.clientside_callback(js("arm"), Output("k-label", "children"), Input("k", "value"), Input("arm-data", "data"))
     app.clientside_callback(js("toggle"), Output("tick", "disabled"), Output("play", "children"), Output("k", "value"),
                             Input("play", "n_clicks"), State("tick", "disabled"), State("k", "value"), State("k", "max"))
     app.clientside_callback(js("step"), Output("k", "value", allow_duplicate=True), Output("tick", "disabled", allow_duplicate=True),

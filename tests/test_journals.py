@@ -86,7 +86,7 @@ def test_a_published_folder_is_analysed_like_the_games_it_came_from(fake_engine,
 
     def tables(path):
         out = []
-        for kind in ("burden", "decisions", "triangle", "moves"):
+        for kind in ("burden", "decisions", "moves"):
             r = subprocess.run([sys.executable, ROOT / "topout-plot.py", kind, "--arm", f"a={path}", "--table", "--cache", tmp_path / "c"],
                                capture_output=True, text=True, timeout=120, cwd=ROOT)
             assert r.returncode == 0, r.stderr

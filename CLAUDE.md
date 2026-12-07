@@ -66,7 +66,7 @@ Dash on waitress, reading a local dataset through `topout/store.py` (a cache tha
 Levels: arms > arm (up to 4 side by side on one scrubber and scale) > game > piece. The first page's filter changes what is drawn, never
 what a number means. The address is the only state; `dcc.Location` needs `refresh="callback-nav"` or every choice reloads
 the page. Phones get their own figures (`narrow`), with a line steering to a larger screen where that costs something.
-The scrubber swaps cells and rings into the Python-built triangle. Board colours and the flood in explore_assets/boards.js mirror topout/ledger.py. Piece search: held off.
+Board colours and the flood in explore_assets/boards.js mirror topout/ledger.py. Piece search: held off.
 
 ## The site (`www/`)
 

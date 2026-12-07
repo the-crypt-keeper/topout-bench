@@ -15,7 +15,6 @@ from plotly.subplots import make_subplots
 from topout import decisions
 from topout.data import Data
 from topout.decisions import BINS, CALLS, HIGH, LOW, REPLIES, VERBS
-from topout.ledger import ROWS
 
 INK, MUTED, GRID, SURFACE, PLAN, EXEC, PIECE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb", "#2a78d6", "#eb6834", "#8a8984"
 VERB_COLORS = ["#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
@@ -48,7 +47,6 @@ NOTES = {
               "Best arm first."),
     "decisions": ("How each arm decides", "Blue, up: planning replies. Orange, down: execution replies. Black: truncated. Each is a share of its "
                   "own phase; lost, of its decisions (out of room, or in older runs every capped attempt truncated; wait pressed). Tokens are scaled to each half's tallest bar, calls to one scale for all arms drawn."),
-    "triangle": ("The triangle", "Boards spawned, by live and dead rows (log colour, share of the arm's pieces)."),
     "moves": ("Moves", "Each placement: lines cleared against sealed cells added. Numbers: the column's mean and count."),
 }
 
@@ -360,42 +358,6 @@ def game_figure(g: dict, narrow: bool = False) -> go.Figure:
     fig.update_yaxes(title="dead + live rows", range=[0, 20], row=2, col=1)
     fig.update_xaxes(title="piece", row=2, col=1)
     return layout(fig, 420 if narrow else 480, narrow, barmode="stack")
-
-
-def triangle_grid(games: list[dict]) -> tuple[list[list[int]], int]:
-    """Spawn boards by [dead rows][live rows], and how many there are."""
-    z = [[0] * (ROWS + 1) for _ in range(ROWS + 1)]
-    for g in games:
-        for p in g["pieces"]:
-            z[p["dead"]][p["live"]] += 1
-    return z, sum(map(sum, z))
-
-
-def triangle_scale(groups: list[list[dict]]) -> tuple[float, float]:
-    """The log share range that every one of these arms' triangles is coloured on, from their whole games."""
-    grids = [triangle_grid(g) for g in groups]
-    return min(np.log10(1 / t) for _, t in grids), max(np.log10(max(map(max, z)) / t) for z, t in grids)
-
-
-def triangle_figure(games: list[dict], scale: tuple[float, float], ends: bool = True, narrow: bool = False) -> go.Figure:
-    """Trace 0 the cells, 1 the board's limit, 2 the rings (each game's last board, or none). The explorer's scrubber
-    swaps the cells and the rings (explore_assets/boards.js) and leaves the rest as built here."""
-    z, total = triangle_grid(games)
-    fig = go.Figure(go.Heatmap(z=[[np.log10(c / total) if c else None for c in r] for r in z], customdata=z, zmin=scale[0], zmax=scale[1],
-                               colorscale=RAMP, showscale=False, xgap=1, ygap=1,
-                               hovertemplate="%{x} live, %{y} dead rows<br>%{customdata} pieces<extra></extra>"))
-    fig.add_scatter(x=[0, ROWS], y=[ROWS, 0], mode="lines", line=dict(dash="dash", color=MUTED, width=1), hoverinfo="skip")
-    last = Counter((g["pieces"][-1]["live"], g["pieces"][-1]["dead"], g["survived"]) for g in games) if ends else {}
-    fig.add_scatter(x=[k[0] for k in last], y=[k[1] for k in last], mode="markers", text=[f"{n} games" for n in last.values()],
-                    hovertemplate="%{text}<extra></extra>",
-                    marker=dict(symbol=["square-open" if k[2] else "circle-open" for k in last], color=[INK if k[2] else EXEC for k in last],
-                                size=[8 + 3 * n ** .5 for n in last.values()], line=dict(width=2)))
-    axis = dict(range=[-.5, ROWS + .5], constrain="domain", dtick=5, fixedrange=True)
-    layout(fig, 400, narrow, dragmode=False)
-    fig.update_layout(margin=dict(l=44, r=8, t=8, b=40))
-    fig.update_xaxes(title="live rows", constraintoward="left", **axis)
-    fig.update_yaxes(title="dead rows", scaleanchor="x", **axis)
-    return fig
 
 
 def beside(figs: list[go.Figure], titles: list[str], columns: int = 3) -> go.Figure:

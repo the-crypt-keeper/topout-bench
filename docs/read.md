@@ -4,7 +4,7 @@ What each view shows, what to look for, and what it does not say. The pictures a
 Explorer and in `topout-plot`.
 
 - [Words](#words) · [A tour](#a-ten-minute-tour) · [Burden against thinking](#burden-against-thinking) ·
-  [Every game](#every-game) · [Decisions](#decisions) · [The triangle](#the-triangle) · [Moves](#moves) ·
+  [Every game](#every-game) · [Decisions](#decisions) · [Moves](#moves) ·
   [One game, one piece](#one-game-one-piece) · [Comparing](#comparing-arms) · [Not measured](#what-none-of-it-says)
 
 ## Words
@@ -35,7 +35,7 @@ Explorer and in `topout-plot`.
    those are the models where playing best and playing cheaply are different choices. Type "Claude Haiku 5.5" in the
    filter and choose **every arm** to see its ladder climb up and right.
 2. Click **Claude Haiku 5.5 medium**. Press **Play**. The games start alike and fan out: some stay low, some fill up
-   with orange. Watch the triangle climb with them.
+   with orange.
 3. In **compare with**, add Claude Haiku 5.5 max. Same scrubber, same colours. Compare where each one lives.
 4. Go back, click one of medium's worse games, and find the piece where the orange bars step up. Click it.
 5. Read what the model was thinking, and look at the board it was shown before each button.
@@ -109,27 +109,6 @@ What to look for, with examples above:
 - **Waiting.** A wide `wait` segment in the execution strip: Inkling has one at every effort.
 - **The cap, in runs before 2026-11-28.** A black bar at the right is the sampler's token limit shaping the arm, and where an arm presses against it its planning was censored ([why](why.md#what-failed-and-how-we-could-tell)); MiMo plans against it constantly. Compare Inkling max with 40k max: the tail moves in from the cap and the rest of the fingerprint stays.
 
-## The triangle
-
-![triangle](../www/img/triangle.png)
-
-Every board a piece spawned into is a point: live rows across, dead rows up. The rest of the 20 rows are empty, so the
-dashed line is a full board. Colour is the share of the arm's pieces, in log, on one range for all panels. Rings are each
-game's last board (squares reached the end, circles topped out).
-
-**A dense bottom left corner is a good player.** How the rest smears is the style:
-
-- **Up** (a stripe at 2 to 4 live rows): play buries holes and they accumulate. A top-out's last board always sits on
-  the dashed line, because the piece that could not be placed counts as part of it ([why](why.md#the-triangle-and-moves)).
-- **Along the floor**: lots of completable rows and no damage, as when saving for a four line clear, or building towers.
-- **Both**: less consistent play.
-
-There is **no time** in the picture, on purpose. Its unit is the piece, so an arm with longer games simply has more of
-them. The Explorer's scrubber adds time as motion: the cells fill in as you move it, and rings show the games still going.
-
-Consecutive boards in a game differ by one piece, so the cells are not independent samples. Read the shape; do not put much
-on a faint cell.
-
 ## Moves
 
 ![moves](../www/img/moves.png)
@@ -155,7 +134,7 @@ press, and the model's thinking. Haiku's thinking is followed in its journals by
 
 ![compare](../www/img/explore-compare.png)
 
-Up to four arms side by side share one scrubber, one triangle range, one moves scale and one set of fingerprint scales.
+Up to four arms side by side share one scrubber, one moves scale and one set of fingerprint scales.
 
 - Intervals that do not overlap rule out equal means. **Intervals that overlap say nothing.** Look at the two sets of games.
 - An arm has as many samples of burden as it has games, whatever the number of pieces.

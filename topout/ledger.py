@@ -15,7 +15,7 @@ split:
 The flood assumes a 1x1 piece exists: a one-wide pocket under an overhang counts as open though no tetromino fits it.
 
 Rows: a dead row holds a sealed cell and cannot complete until dug out; the rest of the stack's rows are live. Every board
-is a point (live, dead) with the 20 rows' remainder empty: the triangle. explore_assets/boards.js repeats the flood to
+is three counts (empty, live, dead) that sum to 20; burden averages the dead. explore_assets/boards.js repeats the flood to
 colour cells.
 """
 from __future__ import annotations

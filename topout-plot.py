@@ -1,6 +1,6 @@
 """topout-plot: the Explorer's figures as still images or pages, and their numbers as tables.
 
-    python topout-plot.py burden | games | decisions | triangle | moves
+    python topout-plot.py burden | games | decisions | moves
         [--dataset DIR] [--arm NAME=PATH[,PATH...] ...] [--only NAME ...] [-o FILE] [--table] [--bare]
 
 Contract. Reads finished journals (games still running are skipped and counted) through topout/data.py and its cache.
@@ -15,7 +15,6 @@ name starts with it: "Claude Haiku 5.5" is every effort of it.
              best performance or cost frontier; tokens are the mean per piece
   games      every game's burden (--perf: score, seconds), one row per arm, best first
   decisions  planning and execution fingerprints
-  triangle   spawn boards by live and dead rows, each game's last board ringed (squares reached the end)
   moves      each placement's lines cleared and sealed cells added
 """
 from __future__ import annotations
@@ -51,14 +50,9 @@ def figure(kind: str, data: Data, names: list[str], show: str, columns: int, bar
         return caption(figures.games_figure(data, names, perf=perf), title, note, 1250)
     if kind == "decisions":
         return caption(figures.fingerprints(data, names), title, f"{note} {figures.verb_key()}", 1250)
-    if kind == "triangle":
-        scale = figures.triangle_scale(games)
-        panels = [figures.triangle_figure(g, scale) for g in games]
-        note += " Rings: each game's last board, squares reached the end, circles topped out. One colour range for all panels."
-    else:
-        scale = figures.moves_scale(games)
-        panels = [figures.moves_figure(g, scale) for g in games]
-        note += " One scale for all panels."
+    scale = figures.moves_scale(games)
+    panels = [figures.moves_figure(g, scale) for g in games]
+    note += " One scale for all panels."
     fig = figures.beside(panels, names, columns)
     return caption(fig, title, note, max(640, 430 * min(columns, len(names))))
 
@@ -85,12 +79,6 @@ def table(kind: str, data: Data, names: list[str]) -> None:
                 q = "/".join(str(ts[min(len(ts) - 1, int(p * len(ts)))]) for p in (.1, .5, .9, 1)) if ts else "-"
                 r = decisions.rates(d)
                 print(f"{n:{w}s}  {phase:9s}  {d['n']:7d}  {q:>26s}  {r['truncated']:9.1%}  {r['nudged']:6.1%}  {r['lost']:5.1%}")
-    elif kind == "triangle":
-        print(f"{'arm':{w}s}  boards  dead rows p10/p50/p90  live rows p10/p50/p90")
-        for n in names:
-            ps = [p for g in data.arms[n]["games"] for p in g["pieces"]]
-            q = lambda k: "/".join(str(int(v)) for v in np.percentile([p[k] for p in ps], (10, 50, 90), method="nearest"))
-            print(f"{n:{w}s}  {len(ps):6d}  {q('dead'):>21s}  {q('live'):>21s}")
     else:
         print(f"{'arm':{w}s}  lines cleared  placements   share  sealed cells, mean")
         for n in names:
@@ -116,14 +104,14 @@ def write(fig, out: Path) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("kind", choices=("burden", "games", "decisions", "triangle", "moves"))
+    ap.add_argument("kind", choices=("burden", "games", "decisions", "moves"))
     add_arguments(ap)
     ap.add_argument("--only", action="append", default=[], metavar="NAME", help="an arm, or the start of several arms' names")
     ap.add_argument("-o", "--out", type=Path, help=f"{', '.join(STILL)} or .html")
     ap.add_argument("--table", action="store_true", help="print the numbers")
     ap.add_argument("--show", choices=tuple(figures.SHOW), default="ladders", help="burden: which arms (performance: each model's best)")
     ap.add_argument("--perf", choices=tuple(figures.PERF), default="burden", help="burden and games: the measure (seconds: per piece)")
-    ap.add_argument("--columns", type=int, default=3, help="triangle and moves: panels to a row")
+    ap.add_argument("--columns", type=int, default=3, help="moves: panels to a row")
     ap.add_argument("--bare", action="store_true", help="no title or note: for a page that says them itself (www/img)")
     a = ap.parse_args()
     if not a.out and not a.table:

@@ -5,7 +5,7 @@ and what the survivors are protecting. It names arms as examples and quotes no f
 change; the data has those.
 
 - [The game](#the-game) · [What to measure](#what-to-measure) · [What failed](#what-failed-and-how-we-could-tell) ·
-  [Burden](#burden) · [The triangle and moves](#the-triangle-and-moves) · [Decisions](#decisions) ·
+  [Burden](#burden) · [Rows, spawns and moves](#rows-spawns-and-moves) · [Decisions](#decisions) ·
   [The shape of the tools](#the-shape-of-the-tools) · [The dataset](#the-dataset) ·
   [Rules](#rules-we-hold-ourselves-to) · [Removed](#removed-and-why) · [Open](#open)
 
@@ -41,7 +41,7 @@ pieces → decisions**, and the whole project is choosing the right thing to say
 | | all arms (a shallow look at everything) | a few arms (a ladder, or model against model) | one arm (deep) |
 |---|---|---|---|
 | **games** | burden, against what it costs | every game's burden as dots | its games, together |
-| **pieces** | – | triangles and moves side by side, one scale | the triangle over time, its moves |
+| **pieces** | – | moves side by side, one scale | its games scrubbed together, its moves |
 | **decisions** | fingerprints | fingerprints on one scale | read a piece: board, thinking, presses |
 | **the hat it wears** | interactive, or a still image | the same, side by side | interactive only |
 
@@ -73,8 +73,8 @@ better: a game that dies early has no time to look bad.
 every game starts at the origin and most arms end up everywhere. It shows how its own average was built and little else.
 
 **Anything against piece number.** Trajectory plots, fans, sealing over the first 24 pieces. The play decides which boards a
-game sees, so a clock on an axis mixes what a model does with when its game happened to be there. Removing time is what made
-the triangle readable. It returns as motion, or on one game's own page.
+game sees, so a clock on an axis mixes what a model does with when its game happened to be there. Time returns as motion (the
+scrubber), or on one game's own page.
 
 **Pooling a piece's replies.** Planning and execution are different populations; their median lengths differ by anything from several-fold to a hundred-fold. Their average
 describes no reply. MiMo's pooled truncation rate looked moderate; it was a large share of planning replies and almost none of
@@ -123,15 +123,16 @@ and the lines tangle, so it asks for a narrower filter instead of drawing someth
 frontier weighs burden and log tokens alike; there is no right weighting. Both axes scale over every loaded arm, never the
 selection, because filtering must not change what a number means.
 
-## The triangle and moves
+## Rows, spawns and moves
 
 Cells turned out to be too fine and lines too coarse. **The row is the unit of clearability**: a row with a sealed cell cannot
 complete until it is dug out, and every other row can in principle. So a board is three counts that sum to 20 (empty, live,
-dead), and every board is a point in a triangle. `filled` is not an axis for this: a tower sealed on one side is full of cells
-and can clear nothing.
+dead). `filled` is not an axis for this: a tower sealed on one side is full of cells and can clear nothing. Dead rows are what
+burden counts.
 
-**It is piece-level.** The share is of an arm's pieces. Weighting each game equally was proposed and rejected: it changes the
-question. "Never pool survivors with top-outs" is a rule about game outcomes, and does not apply here.
+**The triangle is gone.** It drew every spawn board as a point, live rows against dead, to tell two deaths apart: by seal (dead
+rows pile up) and by tower (live rows reach the top). Only the weakest arms die by tower. Nearly every arm dies by seal, so in
+practice each triangle was the same vertical stripe: a picture that took a paragraph to explain and then said little.
 
 **Overlapping spawns are kept.** Near a top-out the next piece appears on top of the stack and the text, with one character a
 cell, prints `@` over `#`. The code used to notice its count was short and throw the board away. That is ordinary Tetris, not a
@@ -139,11 +140,11 @@ data fault: a top-out ends on such a board, so the last board of every lost game
 occupied. No change in sealed cells is read into or out of one, because the falling piece is in that board.
 
 Know what that does. The spawned piece is in the top row, so **every top-out's last board reads as exactly 20 rows, by
-construction**: its marker sits on the line because of the rule. Without the piece those stacks are at or within a row or two of the top, so "a lost game ends at the top" is real and "exactly on the line" is not a finding. The rule also
+construction**. Without the piece those stacks are at or within a row or two of the top, so "a lost game ends at the top" is real and "exactly 20" is not a finding. The rule also
 applies to earlier overlapping boards, where the game went on and only some of the four cells were stack; working out
 which from the next board is the refinement, not built. Its effect on burden was checked and is negligible.
 
-**Moves keep the cell level**, where the triangle cannot see whether damage comes as erosion or catastrophe, and they show it
+**Moves keep the cell level**, where row counts cannot see whether damage comes as erosion or catastrophe, and they show it
 together with clearing, which is the only way to dig anything out. The numbers on each column are means, because debt is the sum of these changes and the rare
 huge one is the point.
 
@@ -212,8 +213,7 @@ things held the state; and Dash's address component reloads the page on every ch
 (`refresh="callback-nav"`).
 
 **Off the shelf where it exists.** Dash and Plotly give hover, clicks and linked plots; waitress serves several browsers at
-once. Only the boards are ours, on canvas. Python builds the triangle once and the scrubber swaps its cells, so there are not
-two triangles to drift apart.
+once. Only the boards are ours, on canvas.
 
 **Colour only where it can be told apart.** On the burden plot every pair of dots can sit next to every other, so a
 palette has to separate all pairs, not just neighbours. Of the eight categorical hues, four clear the colour-blind and
@@ -267,10 +267,11 @@ hand, except one whose name could be established exactly.
 | `topout-regions` | plotted everything against piece number |
 | `topout-placements` | pooled rates; its useful part became moves |
 | the cells view | repeated the triangle at a finer grain |
+| the triangle | live against dead rows; nearly every arm dies by seal, so every arm drew the same stripe ([why](#rows-spawns-and-moves)) |
 | `topout-conduct` | counted faults, and nothing it could say changed how play is read |
 | `topout-outcomes` | survival; burden replaced it. Its listing is `topout-plot games --table` |
 | `topout-replies` | `topout-plot decisions --table`. Its reasoning character counts included encoded blocks in Haiku's journals |
-| `topout-flows`, `topout-triangle-anim` | the triangle, moves and scrubber |
+| `topout-flows`, `topout-triangle-anim` | the triangle (since gone), moves and scrubber |
 | `topout-burden`, `topout-decisions` | became `topout-plot` |
 | the height ledger (packed, open and sealed slack) | exact, and no view used it |
 | matplotlib | one figure library |
@@ -281,8 +282,6 @@ hand, except one whose name could be established exactly.
   given the same live and dead rows, what does the next piece do? `P(clear | live rows)`, `E[lines | live, dead]`. Each
   bin should be trusted by its number of *games*, and two arms compared only where their boards overlap. Where they do not,
   that is the answer, not missing data.
-- **How much would a triangle move if an arm played again?** Splitting its games in half and drawing both is the check that
-  fits it. Not done.
 - **A reference player.** A random policy, or a simple heuristic, on the same harness, to say what any number means in absolute
   terms.
 - **Per-row sealing and unsealing**, tracked across clears, and reachability for real pieces rather than a 1x1.

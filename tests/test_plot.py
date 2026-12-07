@@ -7,7 +7,7 @@ import sys
 
 from tests.conftest import ROOT, play
 
-KINDS = ("burden", "games", "decisions", "triangle", "moves")
+KINDS = ("burden", "games", "decisions", "moves")
 
 
 def _plot(*argv, cwd=ROOT):
