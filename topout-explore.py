@@ -281,7 +281,7 @@ def game_view(data: Data, nav: Nav, name: str, key: str):
                       ("score", f"{g['score']:,}"), ("seconds per piece", f"{g['seconds']:.2f}")), className="card"),
         html.Div([html.H2("Replay"),
                   html.P("Played back from the journal, with verification.", id="v-note"),
-                  html.Div([html.Canvas(id="video", width=256, height=240),
+                  html.Div([html.Div(id="video"),                # boards.js puts a fresh canvas in it for each game: one can be handed to a worker only once
                             html.Div([html.Div([html.Button("Play", id="v-play", className="btn", disabled=True),
                                                 *[html.Button(f"{x}×", className="btn v-speed" + (" on" if x == 1 else ""), **{"data-speed": x}) for x in (1, 2, 4)],
                                                 html.B(id="v-label"), html.A(id="v-open", href="#")], className="ctl"),

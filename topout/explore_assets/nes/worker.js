@@ -8,9 +8,9 @@ let M, check, player, ctx, image, playing = false, speed = 1, at = 0, shown = -1
 self.onmessage = async ({data}) => {
   try {
     if (data.init) return await init(data.init);
+    if (data.speed) speed = data.speed;                // may come while the emulator still loads
     if (!check) return;
     if (data.play !== undefined) { playing = data.play && !check.error; last = performance.now(); if (at >= end()) at = 0; }
-    if (data.speed) speed = data.speed;
     if (data.seek !== undefined) { at = Math.max(0, Math.min(data.seek, check.inputs.length)); show(Math.min(Math.floor(at), end())); }
     wake();
   } catch (e) { self.postMessage({error: String(e && e.message || e)}); }

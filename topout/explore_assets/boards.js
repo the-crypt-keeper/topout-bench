@@ -116,7 +116,9 @@ window.dash_clientside = window.dash_clientside || {};
       if (!game) return "";
       if (window.topoutPlayer) window.topoutPlayer.worker.terminate();
       const q = new URLSearchParams(location.search), here = ["arm", "game", "piece"].map(k => q.get(k)).join("|");
-      when("video", canvas => {
+      when("video", box => {                 // React keeps the box from game to game, so each game gets a new canvas
+        const canvas = document.createElement("canvas");
+        canvas.width = 256; canvas.height = 240; box.replaceChildren(canvas);
         const base = document.querySelector("link[href*='style.css']").href.replace(/style\.css.*$/, "") + "nes/";
         const worker = new Worker(base + "worker.js"), $ = id => document.getElementById(id);
         const starts = [], total = game.ticks.reduce((n, t) => (starts.push(n), n + t[1]), 0);
@@ -168,8 +170,12 @@ window.dash_clientside = window.dash_clientside || {};
             `The replay leaves the journal at piece ${game.ticks[m.error.tick][2]} (${m.error.why}), so it stops there.`;
         };
         $("v-note").textContent = "Loading the emulator and ROM…";
+        $("v-play").disabled = true; $("v-play").textContent = "Play";   // the last game's state, until this one is ready
+        mark(0);
         const off = canvas.transferControlToOffscreen();
         worker.postMessage({init: {canvas: off, game, base}}, [off]);
+        const on = document.querySelector(".v-speed.on");           // the speed chosen stays chosen
+        if (on) worker.postMessage({speed: +on.dataset.speed});
         $("v-play").onclick = () => worker.postMessage({play: !P.playing});
         document.querySelectorAll(".v-speed").forEach(b => b.onclick = () => {
           document.querySelectorAll(".v-speed").forEach(x => x.classList.toggle("on", x === b));
