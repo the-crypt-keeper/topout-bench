@@ -114,9 +114,12 @@ rank agreement with the measure as used). Worth repeating when the data has grow
 
 **Tokens are a mean on that plot** though we describe replies by quantiles. The axis is a cost, and the mean times the pieces is
 the bill, tail included. The median hid Inkling's 40k budget completely, because the budget only
-acts on the tail; the mean showed it.
+acts on the tail; the mean showed it. Once nothing was cut (2026-11-28) the two stopped telling different stories, and the
+median left the Explorer and `topout-plot`.
 
-**One point per model is a choice between two honest answers**, so the plot offers both. Best performance ignores cost. The cost
+**One point per model is a choice between two honest answers**, so the plot offers both, and opens on best performance: one dot
+a model reads at a glance. Every arm is a third view, and it draws at most five ladders: past five, colour cannot keep them apart
+and the lines tangle, so it asks for a narrower filter instead of drawing something unreadable. Best performance ignores cost. The cost
 frontier weighs burden and log tokens alike; there is no right weighting. Both axes scale over every loaded arm, never the
 selection, because filtering must not change what a number means.
 
@@ -190,15 +193,21 @@ figure is in `topout/figures.py`, and the Explorer and `topout-plot` both call i
 the app cannot disagree with the same number in an image. The price is that writing an image needs a Chrome.
 
 **An app, because pictures crowd.** A static image shows everything at once, so it worsens as data grows. The Explorer makes
-*selection* the control. The rail changes **what is drawn, never what a number means**: burden of "only the pieces that sealed
+*selection* the control. The filter changes **what is drawn, never what a number means**: burden of "only the pieces that sealed
 something" would not be burden, and we held off piece search partly for that reason.
+
+**A filter, not a checklist.** A box per arm became a wall to scan as arms arrived. A typed filter finds a model or an arm by
+name, and an empty filter is every arm, so the first page needs no choosing at all.
+
+**Every game is a table.** Columns of dots by arm could not be sorted and said nothing beside burden. Rows can: they sort by the
+measure chosen, each keeps its games as a strip on one shared scale, and the totals (pieces, clears by size) sit next to them.
 
 **A backend with a local copy and a cache.** The journals are far too big to stream to a browser, and a static page could not read
 your own runs. So there is a server, on your dataset. Numbers and boards are digested and cached; a model's words are read from
 its journal when you open that piece. Nothing derived is published: pieces recompute in seconds.
 
-**The address is the state.** Filters, view, arm, game and piece are all in it. The rail is drawn *from* the address, and
-changing the rail changes the address, so reload, Back and a pasted link all work. Choosing used to fight itself when two
+**The address is the state.** Filter, view, arm, game and piece are all in it. The filter is drawn *from* the address, and
+changing the filter changes the address, so reload, Back and a pasted link all work. Choosing used to fight itself when two
 things held the state; and Dash's address component reloads the page on every change unless told not to
 (`refresh="callback-nav"`).
 

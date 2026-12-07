@@ -25,7 +25,8 @@ VERB_COLORS = ["#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
 SERIES_COLORS = ["#2a78d6", "#eda100", "#008300", "#e34948", "#1baf7a"]
 RAMP = [[0, "#cde2fb"], [0.5, "#3987e5"], [1, "#0d366b"]]
 PHASE = ("planning", "execution")
-SHOW = {"ladders": "full ladder", "performance": "best performance", "cost": "cost frontier"}
+SHOW = {"performance": "best per model", "cost": "best for its tokens", "ladders": "every arm"}
+LADDERS = len(SERIES_COLORS)           # the most series "every arm" draws: past this, colour no longer tells them apart
 # What an arm's performance is read as: its name, the axis title, whether less is better, and how a value prints.
 PERF = {"burden": ("burden", "burden (up is better)", True, ".2f"),
         "score": ("score", "score (up is better)", False, ",.0f"),
@@ -33,16 +34,18 @@ PERF = {"burden": ("burden", "burden (up is better)", True, ".2f"),
 
 # What each figure shows, for the page around it and for the title of a still image.
 NOTES = {
-    "burden": ("Burden against thinking", "Burden: dead rows averaged over every turn of the game, a turn after the game ended counting as 20. "
-               "Bars: 95% interval of the mean, resampling games."),
-    "score": ("Score against thinking", "Score: the game's own, at its end; a big clear pays far more per line than a small one, and a "
-              "game that topped out stopped scoring. Bars: 95% interval of the mean, resampling games."),
-    "seconds": ("Seconds against thinking", "Seconds per piece: game time (frames / 60) over the pieces played. Thinking costs none; "
-                "presses and gravity do, and a wait costs the most. Bars: 95% interval of the mean, resampling games."),
-    "ladders": "Full ladder: every arm, a line joining each effort ladder.",
-    "performance": "Best performance: each model's best arm on this axis.",
-    "cost": "Cost frontier: each model's arm nearest the top left corner, performance and tokens (log) weighing alike.",
-    "games": ("Every game", "Squares reached the end, circles topped out, the dash is the mean."),
+    "burden": ("Burden against thinking", "Burden is the dead rows on the board, averaged over the game's turns. A row is dead when "
+               "it has a hole nothing can reach: it cannot clear until dug out. After a top-out, every turn left counts as a full "
+               "board, 20. Whiskers: 95% interval."),
+    "score": ("Score against thinking", "The game's own score at its end. Four lines at once pay the most; a top-out stops scoring. "
+              "Whiskers: 95% interval."),
+    "seconds": ("Seconds against thinking", "Game time per piece. Thinking is free; presses, gravity and waits spend it. "
+                "Whiskers: 95% interval."),
+    "performance": "Each model's best arm.",
+    "cost": "Each model's arm nearest the top left: the best play for the fewest tokens.",
+    "ladders": "A line joins a model's efforts, lowest first.",
+    "games": ("Every game", "One mark per game, better to the right: squares reached the end, circles topped out, the bar is the arm's mean. "
+              "Best arm first."),
     "decisions": ("How each arm decides", "Blue, up: planning replies. Orange, down: execution replies. Black: truncated. Each is a share of its "
                   "own phase; lost, of its decisions (out of room, or in older runs every capped attempt truncated; wait pressed). Tokens are scaled to each half's tallest bar, calls to one scale for all arms drawn."),
     "triangle": ("The triangle", "Boards spawned, by live and dead rows (log colour, share of the arm's pieces)."),
@@ -87,12 +90,23 @@ def place_labels(points: list[tuple[float, float]], texts: list[str], bars: list
     return out
 
 
-def one_per_model(data: Data, names: list[str], stat: str, show: str, perf: str = "burden") -> list[str]:
+def ranked(data: Data, names: list[str], perf: str = "burden") -> list[str]:
+    """The arms, best on this measure first."""
+    return sorted(names, key=lambda n: data.arms[n][perf] if PERF[perf][2] else -data.arms[n][perf])
+
+
+def series(data: Data, names: list[str], show: str) -> dict[str, object]:
+    """Each arm's series: its ladder when every arm is drawn and it is on one, else the arm itself."""
+    ladder = lambda n: data.arms[n]["arm"].ladder
+    return {n: ladder(n) if show == "ladders" and ladder(n) is not None else n for n in names}
+
+
+def one_per_model(data: Data, names: list[str], show: str, perf: str = "burden") -> list[str]:
     """One arm of each model. performance: its best value of the measure. cost: its arm nearest the top left corner, the
     best value (0 for what less is better of, the highest loaded for score) at the fewest tokens of any arm; both axes run 0
     to 1 over every arm loaded (tokens in log), not only those shown, so choosing arms never moves the corner or the scale."""
     every = data.arms.values()
-    lo, hi = min(np.log(a[stat]) for a in every), max(np.log(a[stat]) for a in every)
+    lo, hi = min(np.log(a["mean"]) for a in every), max(np.log(a["mean"]) for a in every)
     less = PERF[perf][2]
     top = max(a[perf] for a in every) or 1
     worse = (lambda v: v / top) if less else (lambda v: 1 - v / top)
@@ -101,7 +115,7 @@ def one_per_model(data: Data, names: list[str], stat: str, show: str, perf: str 
         a = data.arms[n]
         if show == "performance":
             return a[perf] if less else -a[perf]
-        return np.hypot((np.log(a[stat]) - lo) / ((hi - lo) or 1), worse(a[perf]))
+        return np.hypot((np.log(a["mean"]) - lo) / ((hi - lo) or 1), worse(a[perf]))
     best: dict[str, str] = {}
     for n in names:
         m = data.arms[n]["arm"].model
@@ -110,21 +124,21 @@ def one_per_model(data: Data, names: list[str], stat: str, show: str, perf: str 
     return list(best.values())
 
 
-def burden_figure(data: Data, names: list[str], stat: str, show: str, narrow: bool = False, perf: str = "burden") -> go.Figure:
-    """Performance against tokens per piece: burden, score or seconds per piece (PERF), up always better."""
+def burden_figure(data: Data, names: list[str], show: str, narrow: bool = False, perf: str = "burden") -> go.Figure:
+    """Performance against mean tokens per piece: burden, score or seconds per piece (PERF), up always better."""
     label, title, less, fmt = PERF[perf]
     fig = go.Figure()
     if show != "ladders":
-        names = one_per_model(data, names, stat, show, perf)
+        names = one_per_model(data, names, show, perf)
     ladders: dict = {}
     for n in names:
         if data.arms[n]["arm"].ladder is not None:
             ladders.setdefault(data.arms[n]["arm"].ladder, []).append(n)
-    series = {n: (data.arms[n]["arm"].ladder if show == "ladders" and data.arms[n]["arm"].ladder is not None else n) for n in names}
-    keys = list(dict.fromkeys(series.values()))
+    of = series(data, names, show)
+    keys = list(dict.fromkeys(of.values()))
     hue = dict(zip(keys, SERIES_COLORS)) if len(keys) <= len(SERIES_COLORS) else dict.fromkeys(keys, PLAN)
     for key, ns in ladders.items() if show == "ladders" else ():
-        fig.add_scatter(x=[data.arms[n][stat] for n in ns], y=[data.arms[n][perf] for n in ns], mode="lines",
+        fig.add_scatter(x=[data.arms[n]["mean"] for n in ns], y=[data.arms[n][perf] for n in ns], mode="lines",
                         line=dict(color=hue[key], width=2), opacity=0.35, hoverinfo="skip")
     text = {n: n for n in names}
     for ns in ladders.values() if show == "ladders" else ():
@@ -136,7 +150,7 @@ def burden_figure(data: Data, names: list[str], stat: str, show: str, narrow: bo
                 text |= {n: "" for n in ns[:-1]} | {ns[-1]: f"<b>{head}</b>"}
     A = [data.arms[n] for n in names]
     every = data.arms.values()                       # one range for every choice, so nothing moves when arms or the view change
-    lo, hi = (np.log10(f(x[stat] for x in every)) for f in (min, max))
+    lo, hi = (np.log10(f(x["mean"] for x in every)) for f in (min, max))
     xr = [lo - .06, hi + (.1 if narrow else .22)]
     if perf == "burden":                             # 0 is perfect: the axis starts just past it
         yr = [max(x["ci"][perf][1] for x in every) + 1, -.6]
@@ -146,55 +160,59 @@ def burden_figure(data: Data, names: list[str], stat: str, show: str, narrow: bo
         yr = [up + pad, max(0, bot - pad)] if less else [min(0, bot - pad), up + pad]
     wide = 284 if narrow else 1100
     px = lambda t, b: (wide * (np.log10(t) - xr[0]) / (xr[1] - xr[0]), 450 * (b - yr[1]) / (yr[0] - yr[1]))
-    few = len(names) <= 30
-    where = place_labels([px(a[stat], a[perf]) for a in A], [text[n] for n in names],
-                         [(px(1, a["ci"][perf][0])[1], px(1, a["ci"][perf][1])[1]) for a in A], wide if narrow else 1e9)
+    few = len(names) <= (8 if narrow else 30)            # past this, the hover names a point
+    where = place_labels([px(a["mean"], a[perf]) for a in A], [text[n] for n in names],
+                         [(px(1, a["ci"][perf][0])[1], px(1, a["ci"][perf][1])[1]) for a in A], wide)
     for key in keys:                                 # one trace a colour: error bars take one colour a trace
-        ix = [i for i, n in enumerate(names) if series[n] == key]
+        ix = [i for i, n in enumerate(names) if of[n] == key]
         ns, As = [names[i] for i in ix], [A[i] for i in ix]
         fig.add_scatter(
-            x=[a[stat] for a in As], y=[a[perf] for a in As], mode="markers+text" if few else "markers", text=[text[n] for n in ns],
+            x=[a["mean"] for a in As], y=[a[perf] for a in As], mode="markers+text" if few else "markers", text=[text[n] for n in ns],
             textposition=[where[i] for i in ix], textfont=dict(size=10, color=INK), customdata=ns,
             marker=dict(size=11, color=hue[key], line=dict(color=SURFACE, width=2)),
             error_y=dict(type="data", symmetric=False, array=[a["ci"][perf][1] - a[perf] for a in As],
                          arrayminus=[a[perf] - a["ci"][perf][0] for a in As], color=hue[key], thickness=1.3, width=4),
             hovertext=[f"<b>{n}</b><br>{label} {a[perf]:{fmt}} [{a['ci'][perf][0]:{fmt}}, {a['ci'][perf][1]:{fmt}}]<br>tokens per piece: "
-                       f"mean {a['mean']:,.0f}, median {a['median']:,.0f}<br>{a['reached']} of {len(a['games'])} reached the end"
+                       f"{a['mean']:,.0f}<br>{a['reached']} of {len(a['games'])} reached the end"
                        for n, a in zip(ns, As)], hoverinfo="text")
-    fig.update_xaxes(type="log", title=f"completion tokens per piece, {stat} (log)", tickvals=[t * 10 ** e for e in range(2, 6) for t in (1, 2, 5)],
+    fig.update_xaxes(type="log", title="completion tokens per piece, mean (log)", tickvals=[t * 10 ** e for e in range(2, 6) for t in (1, 2, 5)],
                      ticktext=[f"{t * 10 ** e / 1000:g}k" for e in range(2, 6) for t in (1, 2, 5)])
     fig.update_xaxes(range=xr)
     fig.update_yaxes(title=title, range=yr)
     return layout(fig, 460 if narrow else 520, narrow)
 
 
-def games_figure(data: Data, names: list[str], narrow: bool = False) -> go.Figure:
-    """Every game's burden, one column per arm; on a phone one row per arm, with best on the right."""
-    fig, rng, jit = go.Figure(), np.random.default_rng(0), .22 if narrow else .22 * min(1, len(names) / 8)
-    place = (lambda at, b: dict(x=b, y=at)) if narrow else (lambda at, b: dict(x=at, y=b))
+def ends(data: Data, perf: str = "burden") -> tuple[float, float]:
+    """The worst and the best a game shows on this measure, over every game loaded, so the choice of arms never moves the
+    scale. Burden runs from the worst whole row to 0, score from 0."""
+    xs = [g[perf] for a in data.arms.values() for g in a["games"]]
+    if perf == "burden":
+        return float(np.ceil(max(xs))), 0.0
+    return (max(xs), min(xs)) if PERF[perf][2] else (0.0, max(xs) or 1.0)
+
+
+def games_figure(data: Data, names: list[str], narrow: bool = False, perf: str = "burden") -> go.Figure:
+    """Every game on this measure, one row per arm, best arm on top and better to the right."""
+    label, title, less, fmt = PERF[perf]
+    names = ranked(data, names, perf)
+    fig, rng = go.Figure(), np.random.default_rng(0)
     for survived, symbol, color, what in ((True, "square-open", PLAN, "reached the end"),
                                           (False, "circle-open", EXEC, "topped out")):
         rows = [(i, n, g) for i, n in enumerate(names) for g in data.arms[n]["games"] if g["survived"] == survived]
-        fig.add_scatter(**place([i + rng.uniform(-jit, jit) for i, _, _ in rows], [g["burden"] for *_, g in rows]),
+        fig.add_scatter(x=[g[perf] for *_, g in rows], y=[i + rng.uniform(-.22, .22) for i, _, _ in rows],
                         mode="markers", marker=dict(symbol=symbol, color=color, size=8, line=dict(width=1.5)),
                         customdata=[[n, g["key"]] for _, n, g in rows], hoverinfo="text",
-                        hovertext=[f"<b>{n}</b><br>game {g['key']}: {what}<br>burden {g['burden']:.2f}, {len(g['pieces'])} "
+                        hovertext=[f"<b>{n}</b><br>game {g['key']}: {what}<br>{label} {g[perf]:{fmt}}, {len(g['pieces'])} "
                                    f"pieces, {g['lines']} lines" for _, n, g in rows])
-    fig.add_scatter(**place(list(range(len(names))), [data.arms[n]["burden"] for n in names]), mode="markers", hoverinfo="skip",
-                    marker=dict(symbol="line-ns-open" if narrow else "line-ew-open", size=14 if narrow else 22, color=INK, line=dict(width=2.5)))
-    at = dict(tickvals=list(range(len(names))), ticktext=names)
-    if narrow:
-        fig.update_yaxes(**at, range=[len(names) - .4, -.6], automargin=False)
-        fig.update_xaxes(title="burden (right is better)", autorange="reversed")
-        layout(fig, 90 + 30 * len(names), True)
-        fig.update_layout(margin=dict(l=158))
-        fig.update_yaxes(tickfont=dict(size=10))
-        return fig
-    slant = len(names) > 6
-    fig.update_xaxes(**at, tickangle=-50 if slant else 0, automargin=False, range=[-.6, len(names) - .4])
-    fig.update_yaxes(title="burden", autorange="reversed")
-    layout(fig, 440 if slant else 320)
-    fig.update_layout(margin=dict(b=150, l=110) if slant else dict(b=44))
+    fig.add_scatter(x=[data.arms[n][perf] for n in names], y=list(range(len(names))), mode="markers", hoverinfo="skip",
+                    marker=dict(symbol="line-ns-open", size=16, color=INK, line=dict(width=2.5)))
+    worst, best = ends(data, perf)
+    pad = (best - worst) * .03
+    fig.update_yaxes(tickvals=list(range(len(names))), ticktext=names, range=[len(names) - .4, -.6], automargin=False,
+                     tickfont=dict(size=10 if narrow else 12))
+    fig.update_xaxes(title=title.replace("up is", "right is"), range=[worst - pad, best + pad])
+    layout(fig, 90 + (30 if narrow else 26) * len(names), narrow)
+    fig.update_layout(margin=dict(l=158 if narrow else 240))
     return fig
 
 

@@ -63,7 +63,6 @@ window.dash_clientside = window.dash_clientside || {};
       window.topoutAt = at;
       return "";
     },
-    menu: function () { document.body.classList.toggle("menu"); return ""; },   // on the body: Dash redraws the rail
     step: function (n, k, off, max) {         // play: advance the slider until the last piece
       const nu = window.dash_clientside.no_update;
       return !off ? (k < max ? [k + 1, nu, nu] : [nu, true, "Play"]) : [nu, true, "Play"];

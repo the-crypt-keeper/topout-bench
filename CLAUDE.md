@@ -63,7 +63,7 @@ www/img (one set, for the site and the docs alike) are snapshots and say so; reg
 ## The Explorer (`topout-explore.py`)
 
 Dash on waitress, reading a local dataset through `topout/store.py` (a cache that rebuilds; nothing derived is published).
-Levels: arms > arm (up to 4 side by side on one scrubber and scale) > game > piece. The rail changes what is drawn, never
+Levels: arms > arm (up to 4 side by side on one scrubber and scale) > game > piece. The first page's filter changes what is drawn, never
 what a number means. The address is the only state; `dcc.Location` needs `refresh="callback-nav"` or every choice reloads
 the page. Phones get their own figures (`narrow`), with a line steering to a larger screen where that costs something.
 The scrubber swaps cells and rings into the Python-built triangle. Board colours and the flood in explore_assets/boards.js mirror topout/ledger.py. Piece search: held off.

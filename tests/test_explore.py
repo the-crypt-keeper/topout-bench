@@ -59,11 +59,11 @@ def test_the_cache_is_reused_and_a_changed_journal_is_read_again(game, tmp_path)
 
 def test_the_address_round_trips_the_choice_and_keeps_it_on_the_way_down():
     data = type("D", (), {"arms": dict.fromkeys(["a low", "a & b?", "c=d", "e"])})
-    for names in ([], ["a low"], ["a & b?", "c=d", "e"], ["a low", "a & b?", "c=d", "e"]):
+    for picked in ([], ["a low"], ["a & b?", "c=d", "e"], ["a low", "a & b?", "c=d", "e"]):
         nav = ex.Nav(data, {})
-        back = ex.Nav(data, ex.query(nav.to(names, stat="median", arm="c=d")[1:]))
-        assert back.names == names and back.stat == "median"
-    assert ex.link() == "/"
+        back = ex.Nav(data, ex.query(nav.to(picked, show="ladders", perf="score", arm="c=d")[1:]))
+        assert back.picked == picked and back.names == (picked or list(data.arms)) and (back.show, back.perf) == ("ladders", "score")
+    assert ex.link() == "/" and ex.Nav(data, {}).to() == "/"               # nothing chosen is every arm, the default view
 
 
 def test_every_level_renders(game, tmp_path):
@@ -86,16 +86,29 @@ def test_signed_thinking_blocks_are_not_shown_and_the_words_are():
     assert ex.readable("board [4, 5] stays") == "board [4, 5] stays"
 
 
-def test_one_per_model_by_performance_and_by_cost_and_the_rail_does_not_move_the_scale():
+def test_one_per_model_by_performance_and_by_cost_and_the_filter_does_not_move_the_scale():
     arm = lambda model, tokens, burden: dict(arm=index.Arm("", [], model), mean=tokens, burden=burden)
     data = type("D", (), {"arms": {"m low": arm("m", 1000, 14), "m mid": arm("m", 3000, 3), "m max": arm("m", 30000, 1),
                                    "n": arm("n", 60000, 16)}})
-    pick = lambda names, show: figures.one_per_model(data, names, "mean", show)
+    pick = lambda names, show: figures.one_per_model(data, names, show)
     assert pick(list(data.arms), "cost") == ["m mid", "n"] and pick(list(data.arms), "performance") == ["m max", "n"]
     assert pick(["m low", "m mid"], "performance") == ["m mid"] and pick(["m low", "m max"], "cost") == ["m max"]
     for n, s in (("m low", 100), ("m mid", 900), ("m max", 1000), ("n", 50)):    # score: more is better
         data.arms[n]["score"] = s
-    assert figures.one_per_model(data, list(data.arms), "mean", "performance", "score") == ["m max", "n"]
+    assert figures.one_per_model(data, list(data.arms), "performance", "score") == ["m max", "n"]
+
+
+def test_the_table_ranks_best_first_and_every_arm_refuses_past_five_ladders(game, tmp_path):
+    specs = [f"{c}={game.parent}" for c in "abcdef"]
+    data = Data(index.arms(None, specs), tmp_path / "cache")
+    for i, n in enumerate(data.arms):                          # one game each: its burden is the arm's
+        data.arms[n]["burden"] = 10 - i
+    assert figures.ranked(data, list(data.arms)) == list("fedcba")
+    a = data.arms["a"]
+    assert a["pieces"] == len(a["games"][0]["pieces"]) and sum(a["clears"]) == sum(p["cleared"] > 0 for p in a["games"][0]["pieces"])
+    page = str(ex.overview(data, ex.Nav(data, {"show": "ladders"})))
+    assert "Narrow the filter" in page and "to-arm" not in page
+    assert "to-arm" in str(ex.overview(data, ex.Nav(data, {"show": "ladders", "only": "a~b~c~d~e"})))
 
 
 def test_labels_of_neighbouring_points_take_different_sides():

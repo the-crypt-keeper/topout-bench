@@ -37,8 +37,10 @@ class Data:
             turns |= {g["turns"] for g in games}
             self.arms[a.name] = dict(arm=a, games=games, by_key={g["key"]: g for g in games}, both=both,
                                      per_piece=per_piece, ci={},
-                                     mean=float(np.mean(tokens)), median=float(np.median(tokens)),
-                                     reached=sum(g["survived"] for g in games))
+                                     mean=float(np.mean(tokens)),
+                                     reached=sum(g["survived"] for g in games),
+                                     pieces=sum(len(g["pieces"]) for g in games),     # every piece of every game
+                                     clears=[sum(p["cleared"] == k for g in games for p in g["pieces"]) for k in (1, 2, 3, 4)])
             for k in MEASURES:                       # each game's value; the arm's mean and its 95% interval
                 xs = [g[k] for g in games]
                 self.arms[a.name][k], self.arms[a.name]["ci"][k] = float(np.mean(xs)), ledger.interval(xs)

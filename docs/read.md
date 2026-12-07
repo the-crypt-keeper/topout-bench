@@ -31,9 +31,9 @@ Explorer and in `topout-plot`.
 
     uv run topout-explore.py --dataset results
 
-1. **All arms.** Find Claude Haiku 5.5's ladder on the burden plot, and follow it up and right. Switch to **cost
-   frontier**, then **best performance**, and watch which models' dots move: those are the ones where playing best and playing
-   cheaply are different choices.
+1. **All arms.** The plot opens on each model's best arm. Switch to **best for its tokens** and watch which dots move:
+   those are the models where playing best and playing cheaply are different choices. Type "Claude Haiku 5.5" in the
+   filter and choose **every arm** to see its ladder climb up and right.
 2. Click **Claude Haiku 5.5 medium**. Press **Play**. The games start alike and fan out: some stay low, some fill up
    with orange. Watch the triangle climb with them.
 3. In **compare with**, add Claude Haiku 5.5 max. Same scrubber, same colours. Compare where each one lives.
@@ -44,24 +44,24 @@ Explorer and in `topout-plot`.
 
 ![burden](../www/img/burden.png)
 
-One dot per arm. **Up is better** (the axis runs from 0 at the top), **left is cheaper**. Both tokens options are per piece,
-for the piece's whole conversation: the *mean* counts the long tail (what it costs), the *median* does not. Bars are the 95%
-interval of the mean over the arm's games.
+One dot per arm. **Up is better** (the axis runs from 0 at the top), **left is cheaper**. Tokens are the mean per piece, for
+the piece's whole conversation, long tail included: what it costs. Whiskers are the 95% interval of the mean over the arm's games.
 
-- **full ladder** joins each ladder's arms in effort order. A line that doubles back means an effort setting
-  that costs less *and* plays worse than the one below it.
-- **Colour** tells series apart when five or fewer are drawn (ladders, or arms with no ladder); past five, every dot is one
-  blue and the labels carry identity.
-- **best performance** shows each model's best arm on the chosen axis.
-- **cost frontier** shows each model's arm nearest the top left corner: the best value, at the fewest tokens of any arm. Both
+- **best per model** (the default) shows each model's best arm on the chosen axis.
+- **best for its tokens** shows each model's arm nearest the top left corner: the best value, at the fewest tokens of any arm. Both
   axes are scaled 0 to 1 over every arm loaded, tokens in log, and weigh alike (for score, the top is the highest loaded). It is a compromise, not the set of arms nothing beats, and it can pick an arm that plays badly and very
   cheaply.
+- **every arm** joins each ladder's arms in effort order. A line that doubles back means an effort setting
+  that costs less *and* plays worse than the one below it. It draws at most five ladders (or arms with no ladder), one colour
+  each; past five it refuses and asks for a narrower filter, because one colour for all turns lines into a tangle.
+- **Colour** in the one-per-model views tells series apart when five or fewer are drawn; past five, every dot is one
+  blue and the labels carry identity.
 
 **burden, score, seconds per piece** chooses what up means. Burden is damage; score rewards big clears and spreads the
 top apart; seconds is game time per piece, how an arm steers rather than how well it plays ([why](why.md#score-and-seconds)).
-The full ladder, best performance and cost frontier follow the choice.
+The three views follow the choice.
 
-The rail chooses which arms are drawn. It never moves the axes or the corner.
+The filter chooses which arms are drawn; nothing chosen is every arm. It never moves the axes or the corner.
 
 **Look for** slope: how much better play each doubling of tokens buys. **Remember** that burden changes character down the
 axis. At the top it is damage on boards that were played; at the bottom, where games top out early, most of it is turns the games
@@ -71,8 +71,13 @@ never played.
 
 ![games](../www/img/games.png)
 
-Each mark is one game's burden: **squares** reached the end, **circles** topped out, the dash is the arm's mean. This is the
-comparison itself; the interval above is a summary of it.
+A table, one row per arm, best first on the measure chosen above (burden, score or seconds per piece). Each row's strip has
+one mark per game on that measure, better to the right: **squares** reached the end, **circles** topped out, the bar is the
+arm's mean. Every row shares one scale, set by every game loaded, so the filter never moves it. This is the comparison itself;
+the interval above is a summary of it. Click a name for the arm, a mark for the game.
+
+The columns beside it are the arm's mean burden, score and seconds per piece, the pieces it played over all its games, and how
+many of those cleared 1, 2, 3 or 4 lines at once.
 
 **Look for** shape, not only position. A wide spread (Haiku medium) is one policy that sometimes holds together and
 sometimes does not. A tight group with a few stray games (MiMo) has a mean that describes few of its games. Reaching the end is
@@ -82,7 +87,7 @@ not the same as playing well: a game that tops out late can carry less burden th
 
 ![decisions](../www/img/decisions.png)
 
-A fingerprint per arm. **Blue, up, is planning. Orange, down, is execution.** They are different populations and are never
+On each arm's page, and for the arms compared. A fingerprint per arm. **Blue, up, is planning. Orange, down, is execution.** They are different populations and are never
 added together; each is a share of its own phase.
 
 | column | reading |
