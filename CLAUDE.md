@@ -23,7 +23,8 @@ the ROM either: its game page fetches gym-tetris's wheel from PyPI in the browse
   journals. `summary` says only how the game ended.
 - Nothing but `topout/journals.py` opens a journal. It reads `journal.jsonl` and published `*.jsonl.gz` alike.
 - `topout/`: `ledger.py` (board -> regions, burden), `decisions.py` (reply counts by phase), `store.py` (digests + cache),
-  `data.py` (arms), `index.py` (labels, ladders), `figures.py` (every figure, plotly), `calls.py` (what is a reply).
+  `data.py` (arms), `index.py` (labels, ladders), `figures.py` (every figure, plotly), `calls.py` (what is a reply),
+  `compare.py` (two arms' columns against their self bands).
   `topout-explore` and `topout-plot` share all of it: a number or a figure exists once.
 - Every script and module opens with a Contract docstring: what it reads, writes and does not do. Keep it true.
 - No provenance fields in journals; recipe provenance belongs to whoever ran the game. No derived table is stored or
