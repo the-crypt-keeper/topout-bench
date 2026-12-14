@@ -166,6 +166,26 @@ huge one is the point.
   agreed in every game, so one stayed, under the plainer name. Only a refusal could split them, and a refusal is a decision
   lost too. Cut replies still show, black, in the token histogram.
 
+## Two arms, column by column
+
+Two arms' fingerprints can look alike by eye and differ, or look a little different and be two draws of one player. Overlapping
+intervals say nothing (rule 5), and a test that two means differ answers a question nobody asked: a quantisation or an engine
+changes a distribution, not a mean. So `topout-plot compare` puts a number on how alike the distributions are, and a second
+number on how alike they would be if they were one arm.
+
+- **Overlap**: the sum over a column's bins of the smaller share, the area two histograms have in common. 1 is the same
+  histogram. It is the decisions figure's own columns and bins, and the moves figure's (lines cleared, sealed cells) cells.
+- **Shift**: how far mass has to move to turn one sample into the other (Wasserstein-1), on the column's own ordered axis.
+  Tokens are on log2, so it reads in doublings, as the figure's axis does. Buttons have no order, so no shift.
+- **Against the arm itself.** Both depend on sample size: fewer games overlap less by chance alone. So two arms are read at
+  matched size (half the smaller arm's games a side, many times over), and each arm's games split in two halves give the band
+  that two samples of one player fall in. The cross band is read against the self bands.
+- **Games are resampled, never decisions**: a game's decisions share its boards and are not independent draws.
+- **A control says what a difference looks like.** One effort rung of the same model changes what it writes and how it plays,
+  and moves its columns far outside the self bands, moves included. A change that keeps its columns inside them is one these
+  games cannot see.
+- It says whether, column by column, the games can tell two arms apart; not why, and not which is better.
+
 ## Score and seconds
 
 Flat numbers per game (score per piece, presses per piece, frames per piece) each said something and none read: a column
@@ -335,3 +355,6 @@ Sources:
   open: [prior art](#prior-art).)
 - **A strict cost frontier**: the arms that nothing beats on both burden and tokens.
 - **Piece search**, held off: it needs care about rule 3.
+- **One distinguishability score for the whole fingerprint**: a classifier trained to tell which arm a decision came from,
+  cross-validated by game, read as its AUC (0.5: the arms are one player as far as any column can tell). `compare` is per
+  column; this would see joint differences. It needs a classifier dependency the project does not have.

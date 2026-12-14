@@ -1,6 +1,6 @@
 """topout-plot: the Explorer's figures as still images or pages, and their numbers as tables.
 
-    python topout-plot.py burden | games | decisions | moves
+    python topout-plot.py burden | games | decisions | moves | compare
         [--dataset DIR] [--arm NAME=PATH[,PATH...] ...] [--only NAME ...] [-o FILE] [--table] [--bare]
 
 Contract. Reads finished journals (games still running are skipped and counted) through topout/data.py and its cache.
@@ -16,6 +16,8 @@ name starts with it: "Claude Haiku 5.5" is every effort of it.
   games      every game's burden (--perf: score, seconds), one row per arm, best first
   decisions  planning and execution fingerprints
   moves      each placement's lines cleared and sealed cells added
+  compare    (--table only) every other arm against the first, column by column of the fingerprint: overlap and shift,
+             the cross band against each arm's self band, at matched games a side (topout/compare.py)
 """
 from __future__ import annotations
 
@@ -24,7 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
-from topout import decisions, figures
+from topout import compare, decisions, figures
 from topout.data import Data, add_arguments, from_arguments
 
 STILL = (".png", ".svg", ".pdf", ".webp")
@@ -79,6 +81,8 @@ def table(kind: str, data: Data, names: list[str]) -> None:
                 q = "/".join(str(ts[min(len(ts) - 1, int(p * len(ts)))]) for p in (.1, .5, .9, 1)) if ts else "-"
                 r = decisions.rates(d)
                 print(f"{n:{w}s}  {phase:9s}  {d['n']:7d}  {q:>26s}  {r['truncated']:9.1%}  {r['nudged']:6.1%}")
+    elif kind == "compare":
+        compare_table(data, names)
     else:
         print(f"{'arm':{w}s}  lines cleared  placements   share  sealed cells, mean")
         for n in names:
@@ -87,6 +91,34 @@ def table(kind: str, data: Data, names: list[str]) -> None:
                 s = [b for a, b in moves if a == x]
                 if s:
                     print(f"{n:{w}s}  {x:13d}  {len(s):10d}  {len(s) / len(moves):6.1%}  {np.mean(s):+18.2f}")
+
+
+def _band(b) -> str:
+    return f"{b[1]:5.2f} [{b[0]:5.2f}, {b[2]:5.2f}]"
+
+
+def compare_table(data: Data, names: list[str]) -> None:
+    if len(names) < 2:
+        raise SystemExit("topout-plot compare: give at least two arms; the first is the one the others are read against")
+    ref = names[0]
+    for n in names[1:]:
+        c = compare.compare(data.arms[ref]["games"], data.arms[n]["games"])
+        print(f"{n}  against  {ref}: {c['h']} games a side, {c['r']} resamples; median [5%, 95%]; "
+              f"! = cross median outside both self bands")
+        print(f"  {'column':18s}  {'overlap cross':21s}  {'self ' + 'ref':>21s}  {'self arm':>21s}   "
+              f"{'shift cross':21s}  {'self ref':>21s}  {'self arm':>21s}")
+        for k, v in c["columns"].items():
+            o = [v[w]["overlap"] for w in ("cross", "self a", "self b")]
+            low = min(o[1][0], o[2][0])
+            mark_o = "!" if o[0][1] < low else " "
+            line = f"  {k:18s}  {_band(o[0])}{mark_o} {_band(o[1]):>21s}  {_band(o[2]):>21s}"
+            if v["cross"]["shift"] is not None:
+                sh = [v[w]["shift"] for w in ("cross", "self a", "self b")]
+                high = max(sh[1][2], sh[2][2])
+                mark_s = "!" if sh[0][1] > high else " "
+                line += f"   {_band(sh[0])}{mark_s} {_band(sh[1]):>21s}  {_band(sh[2]):>21s}"
+            print(line)
+        print()
 
 
 def write(fig, out: Path) -> None:
@@ -104,7 +136,7 @@ def write(fig, out: Path) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("kind", choices=("burden", "games", "decisions", "moves"))
+    ap.add_argument("kind", choices=("burden", "games", "decisions", "moves", "compare"))
     add_arguments(ap)
     ap.add_argument("--only", action="append", default=[], metavar="NAME", help="an arm, or the start of several arms' names")
     ap.add_argument("-o", "--out", type=Path, help=f"{', '.join(STILL)} or .html")
@@ -116,6 +148,8 @@ def main() -> None:
     a = ap.parse_args()
     if not a.out and not a.table:
         ap.error("give -o, --table or both")
+    if a.kind == "compare" and a.out:
+        ap.error("compare is a table: give --table, not -o")
     if a.out and a.out.suffix not in (*STILL, ".html"):
         ap.error(f"-o {a.out}: not {', '.join(STILL)} or .html")
     if a.columns < 1:

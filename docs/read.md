@@ -145,6 +145,12 @@ press, and the model's thinking. Haiku's thinking is followed in its journals by
 Up to four arms side by side share one scrubber, one moves scale and one set of fingerprint scales.
 
 - Intervals that do not overlap rule out equal means. **Intervals that overlap say nothing.** Look at the two sets of games.
+- `topout-plot compare --table` reads every other arm against the first, column by column of the decisions and moves figures:
+  **overlap** (the share of two histograms in common, 1 the same) and **shift** (how far mass moves, tokens in doublings),
+  each as a cross band beside each arm's **self band** (the arm split in two against itself, at the same number of games).
+  A cross median outside both self bands is marked `!`. It is a mark, not a test: several columns are read at once. To see
+  what a real difference looks like, put an effort rung of the same model in as one of the arms
+  ([why](why.md#two-arms-column-by-column)).
 - An arm has as many samples of burden as it has games, whatever the number of pieces.
 - Games are not paired: the deal depends on the play.
 - Effort names are not comparable between models. Tokens are.
