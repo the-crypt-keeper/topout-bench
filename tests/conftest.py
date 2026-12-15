@@ -87,11 +87,10 @@ def fake_engine():
 
 def counts(rows: list[dict]) -> dict[str, int]:
     """The harness's interventions, read off the journal's records: a reply with no tool call (nudge), a reply cut off
-    (cut; hidden: cut with room left in the context, an output cap set somewhere), a decision the model ran out of room
+    (cut), a decision the model ran out of room
     for (lost: wait pressed; refused: the conversation refused as too long, no reply)."""
     return {"nudges": sum(1 for x in rows if x.get("parse_error") == "no tool call"),
             "cut": sum(1 for x in rows if x.get("kind") == "capped"),
-            "hidden": sum(1 for x in rows if x.get("kind") == "capped" and x.get("reason") == "max_tokens"),
             "lost": sum(1 for x in rows if x.get("parse_error") == "capped"),
             "refused": sum(1 for x in rows if x.get("parse_error") == "capped" and x.get("reason") == "refused")}
 

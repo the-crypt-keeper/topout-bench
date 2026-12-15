@@ -86,8 +86,7 @@ survive, so what we kept was the part of the planning distribution that fit. For
 For an arm whose planning runs long, the kept replies were a cherry-pick, and its play, its tokens and its decisions were all
 measured inside it: somewhere between a little wrong and nonsense, depending on how much of the distribution sat past the cap.
 It stayed invisible until an arm's planning median was the cap itself. Now nothing is capped and nothing retried, and the only
-wall is the context. A cut with room left means a cap is set somewhere out of sight (an engine default, a model's
-generation_config) and is an `ERROR`. Older runs keep their rule (the run record's `on_length` says which), and an arm whose
+wall is the context: a reply cut off with finish_reason "length" ran out of room. Older runs keep their rule (the run record's `on_length` says which), and an arm whose
 planning truncation under it is more than a trace is rerun rather than read.
 
 **Counting faults.** A conduct report (capped, refused, stray arguments) read "everything was fine" on arm after arm. Faults

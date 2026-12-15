@@ -34,9 +34,8 @@ topout's (topout/game.py, topout/prompt.py):
   conversation starts fresh on the board as it now is, on every turn alike. Engines say so two ways: a reply cut off
   with finish_reason "length" (vLLM >= 0.32 clamps the output budget to the room left), or a 400 refusing the
   conversation as too long (SGLang, llama-server, vLLM < 0.32, and vLLM when the prompt alone fills the context). The
-  engine is the only judge of fit; nothing is predicted. A reply cut off with room left in the context means an output
-  cap is set somewhere topout cannot see (an engine default, the weights' generation_config max_new_tokens): it is
-  played as out of room and printed as an ERROR, because it is censoring again.
+  engine is the only judge of fit; nothing is predicted. topout sends no cap, so finish_reason "length" is out of room,
+  whatever the token arithmetic says (llama-server stops a few tokens short of the window).
 
 tetris100: the game is --max-pieces long, counted in pieces. It ends once piece --max-pieces has locked
 and its clear has played out, or at a top-out.
@@ -214,13 +213,9 @@ def play(a) -> int:
                  "content": msg.get("content"), "reasoning": reasoning, "usage": usage, "call_ms": ms,
                  "finish_reason": resp["choices"][0].get("finish_reason"), "tool_calls": calls}
         if reply["finish_reason"] == "length":       # out of room: not looped back, not nudged, not retried
-            reply["reason"] = "context" if pt + ct >= a.context_length else "max_tokens"
+            reply["reason"] = "context"
             journal.write(json.dumps({"kind": "capped", **reply, "pieces": info["pieces"]}) + "\n")
             journal.flush()
-            if reply["reason"] == "max_tokens":
-                print(f"ERROR: reply {replies} cut off at {ct} completion tokens with room left in the context "
-                      f"({pt} + {ct} < {a.context_length}): an output cap is set somewhere topout sends none (the "
-                      "engine's default, or the weights' generation_config max_new_tokens)", flush=True)
             out_of_room({"kind": "tick", "tick": tick, **game.info(), **reply, "board": game.board_text(),
                          "text": seen, "action": "wait", "parse_error": "capped", "plan": None, "call": 0,
                          "calls": 0},
@@ -310,8 +305,8 @@ def main() -> int:
     p.add_argument("--lag-frames", type=int, required=True,
                    help="minimum game frames per button: the perception lag (12 = 200 ms)")
     p.add_argument("--context-length", type=int, required=True,
-                   help="the engine's context window (max_model_len): a reply cut off at prompt + completion = this "
-                        "ran out of room; cut off below it, an output cap is set somewhere (ERROR)")
+                   help="the engine's context window (max_model_len), in the run record and the fresh-conversation "
+                        "log line")
     p.add_argument("--max-pieces", type=int, default=100,
                    help="tetris100: the game ends once this piece has locked (and cleared), or at a top-out")
     p.add_argument("--max-frames-per-tick", type=int, default=1200,

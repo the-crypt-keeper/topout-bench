@@ -25,7 +25,7 @@ Required:
 | `--sampler` | a JSON file of chat-completions fields sent with every request. The file's name is the arm's sampler name |
 | `--seed` | seeds the deal. It fixes only the first 2 or 3 pieces; after that the deal follows the frame count, so games of one seed differ |
 | `--lag-frames` | the least game time a button costs. 12 is 200 ms |
-| `--context-length` | the engine's context window. It must be the true one: a reply cut off below it means an output cap is set somewhere, and that is an `ERROR` |
+| `--context-length` | the engine's context window, recorded in the run record |
 
 Useful:
 

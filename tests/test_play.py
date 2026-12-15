@@ -27,7 +27,7 @@ def test_out_of_room_presses_wait_and_starts_fresh_never_retried(fake_engine, tm
     r, rows = play(fake_engine(length_rate=0.6, seed=0), tmp_path / "g", pieces=4)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
     n = counts(rows)
-    assert n["cut"] > 0 and n["lost"] == n["cut"] and n["hidden"] == 0, n
+    assert n["cut"] > 0 and n["lost"] == n["cut"], n
     assert n["nudges"] == 0                             # a cut-off reply is never treated as no-tool-call
     assert "ERROR" not in r.stdout and "CAPPED:" not in r.stdout and "RESET:" not in r.stdout
     assert r.stdout.count("LOST:") == n["lost"]
@@ -133,18 +133,6 @@ def test_a_sampler_with_an_output_cap_is_refused(tmp_path):
         assert not (tmp_path / field / "journal.jsonl").exists()
 
 
-def test_a_cut_with_room_left_is_an_output_cap_and_an_error(fake_engine, tmp_path):
-    """A reply cut off with room left in the context means an output cap is set somewhere topout cannot see (an engine
-    default, the weights' generation_config max_new_tokens). It is played as out of room, and each one is an ERROR,
-    because it is censoring again."""
-    r, rows = play(fake_engine(length_rate=0.6, seed=0, cap=500), tmp_path / "g", pieces=4)
-    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
-    n = counts(rows)
-    assert n["hidden"] == n["cut"] > 0 and n["lost"] == n["cut"], n
-    assert r.stdout.count("an output cap is set somewhere") == n["hidden"]
-    assert all(x["usage"]["completion_tokens"] == 500 for x in rows if x.get("kind") == "capped")
-
-
 def test_conversation_filling_the_context_is_out_of_room(fake_engine, tmp_path):
     """A piece's conversation that grows until the engine refuses it as too long (the 400 of SGLang, llama-server,
     vLLM < 0.32, and vLLM when the prompt alone fills the context) is out of room like a cut reply: wait pressed, a fresh
@@ -154,7 +142,7 @@ def test_conversation_filling_the_context_is_out_of_room(fake_engine, tmp_path):
         assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
         assert "ERROR" not in r.stdout and "RESET:" not in r.stdout
         n = counts(rows)
-        assert n["lost"] > 0 and n["hidden"] == 0, n
+        assert n["lost"] > 0, n
         assert r.stdout.count("LOST:") == n["lost"]
         for i, x in enumerate(rows):
             if x.get("parse_error") == "capped":
