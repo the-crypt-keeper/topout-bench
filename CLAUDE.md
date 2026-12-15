@@ -15,7 +15,7 @@ the ROM either: its game page fetches gym-tetris's wheel from PyPI in the browse
   touched the old cap, runs on either side of it are different benches.
 - **Dataset: public**, `mike-ravkine/topout-bench-results`. `viewer: false`, no Parquet.
 - **Analysis: converged** on `topout-explore` (interactive) and `topout-plot` (the same figures as images and tables), plus
-  `topout-video`.
+  `topout-video`, and `topout-nudge` (what a nudged reply held instead of a call, by stdlib parsers; text, not token IDs).
 
 ## Architecture rules
 
@@ -44,8 +44,8 @@ press: board before it, action, frames, `inputs`). Boards are shown *before* eac
   occupied (`ledger.spawn_board`), so a top-out's last board is 20 rows by construction (docs/why.md). No change in sealed cells is read into or out of one.
 - No output cap and no reply retried (from 2026-11-28): a cap, a retry or a special first turn each pick which replies survive,
   and what survives is a cherry-pick of the planning distribution. Out of room is `wait` and a fresh conversation, on every
-  turn; a cut with room left is an `ERROR` (a cap set out of sight). Older runs were capped and retried, as their run
-  record's `on_length` says; an arm whose planning truncation under that rule is more than a trace is rerun, not read, and the rerun replaces
+  turn; topout sends no cap, so a reply cut off (`finish_reason` length) is out of room. Older runs were capped and
+  retried, as their run record's `on_length` says; an arm whose planning truncation under that rule is more than a trace is rerun, not read, and the rerun replaces
   it in the dataset (`topout-publish --replace`).
 - A shared seed fixes only the first 2-3 pieces; the deal then depends on frame count. Games are not paired.
 
