@@ -14,7 +14,8 @@ attempt whose retry succeeded cost no decision: it is in the token bins (cut), n
 the phase of its turn.
 
 A nudged reply (one with no tool call) is counted in its token bin too (nudged), as a cut reply is (cut), so either can
-be read against the length of the reply it ended: by_tokens. The bin is the whole reply's completion tokens.
+be read against the length of the reply it ended: by_tokens, with wilson for a share's interval. The bin is the whole
+reply's completion tokens.
 """
 from __future__ import annotations
 
@@ -86,14 +87,38 @@ def bin_edges(k: int) -> tuple[float, float]:
     return edge(k), edge(k + 1)
 
 
-def by_tokens(d: dict) -> list[tuple[int, int, int, int]]:
-    """A phase's replies by token bin, for the bins that hold any: (bin, replies, cut off, nudged). Refuses counts
-    whose nudges by bin do not add up to the phase's nudges (digests merged from before the bins were counted): read as
-    they are, they would say nothing was nudged at any length."""
+def bin_at(tokens: int) -> int:
+    """The bin that starts at this many tokens (a bin's edge, rounded as it is printed), or a ValueError naming the edges."""
+    edges = [round(bin_edges(k)[0]) for k in range(BINS)]
+    if tokens not in edges:
+        raise ValueError(f"{tokens} is not where a token bin starts; the bins start at {', '.join(map(str, edges))}")
+    return edges.index(tokens)
+
+
+def by_tokens(d: dict, starts: list[int] | None = None) -> list[tuple[int, int, int, int, int]]:
+    """A phase's replies by token bin, for the rows that hold any: (first bin, bin after the last, replies, cut off,
+    nudged). A row is one bin, or with `starts` (bins, ascending) the bins from one start to the next, the bins below
+    the first start and from the last start up being rows too. Refuses counts whose nudges by bin do not add up to the
+    phase's nudges (digests merged from before the bins were counted): read as they are, they would say nothing was
+    nudged at any length."""
     if sum(d["nudged"].values()) != d["calls"][0] or sum(d["cut"].values()) != d["cut_replies"]:
         raise ValueError(f"by bin {sum(d['nudged'].values())} nudged and {sum(d['cut'].values())} cut off, "
                          f"in all {d['calls'][0]} and {d['cut_replies']}")
-    return [(k, d["bins"][k], d["cut"][k], d["nudged"][k]) for k in range(BINS) if d["bins"][k]]
+    bounds = list(range(BINS + 1)) if starts is None else [0, *starts, BINS]
+    rows = [(a, b, *(sum(d[key][k] for k in range(a, b)) for key in ("bins", "cut", "nudged")))
+            for a, b in zip(bounds, bounds[1:]) if b > a]
+    return [r for r in rows if r[2]]
+
+
+def wilson(k: int, n: int, z: float = 1.959964) -> tuple[float, float]:
+    """The Wilson score interval (95% by default) for k of n, each of the n read as an independent draw. A game's
+    replies share its boards, so they are not quite that: it is a reading of the counts, not of the games."""
+    if not n:
+        return 0.0, 1.0
+    p, zz = k / n, z * z / n
+    half = z * math.sqrt(p * (1 - p) / n + zz / (4 * n)) / (1 + zz)
+    mid = (p + zz / 2) / (1 + zz)
+    return max(0.0, mid - half), min(1.0, mid + half)
 
 
 def rates(d: dict) -> dict[str, float]:

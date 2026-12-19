@@ -28,8 +28,21 @@ def test_phases_split_by_conversation_turn_and_a_truncated_reply_has_no_calls():
     # by length: the nudge sits in its own reply's bin, in its own phase; the cut plan has no call either and is not one
     assert plan["nudged"] == {} and execute["nudged"] == {decisions.token_bin(50): 1}
     assert plan["cut"] == {decisions.token_bin(49152): 1}
-    assert [(r, c, n) for _, r, c, n in decisions.by_tokens(plan)] == [(1, 0, 0), (1, 0, 0), (1, 1, 0)]     # 2,000 and 3,000 tokens are two bins
-    assert [(r, c, n) for _, r, c, n in decisions.by_tokens(execute)] == [(1, 0, 1), (1, 0, 0)]
+    assert [r[2:] for r in decisions.by_tokens(plan)] == [(1, 0, 0), (1, 0, 0), (1, 1, 0)]     # 2,000 and 3,000 tokens are two bins
+    assert [r[2:] for r in decisions.by_tokens(execute)] == [(1, 0, 1), (1, 0, 0)]
+    # summed between token edges: everything below the first edge and from the last up are rows too, and none is lost
+    at = decisions.bin_at
+    assert [r[2:] for r in decisions.by_tokens(plan, [at(2048), at(4096)])] == [(1, 0, 0), (1, 0, 0), (1, 1, 0)]
+    assert [r[2:] for r in decisions.by_tokens(plan, [at(4096)])] == [(2, 0, 0), (1, 1, 0)]
+    assert [r[2:] for r in decisions.by_tokens(execute, [at(64)])] == [(1, 0, 1), (1, 0, 0)]
+
+
+def test_wilson_against_values_worked_by_hand():
+    lo, hi = decisions.wilson(0, 10)
+    assert lo == 0 and abs(hi - 0.2775) < 5e-4                    # z^2 / (n + z^2)
+    lo, hi = decisions.wilson(5, 10)
+    assert abs(lo - 0.2366) < 5e-4 and abs(hi - 0.7634) < 5e-4
+    assert decisions.wilson(0, 0) == (0.0, 1.0)
 
 
 def test_a_truncated_decision_is_counted_in_its_phase_and_is_not_a_reply():
