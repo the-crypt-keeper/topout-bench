@@ -109,6 +109,20 @@ What to look for, with examples above:
 - **Nudges.** A long nudged bar is an arm that often answers with words and no button; Muse Glimmer xhigh and Swift Inkling
   do it in both phases. Each nudge costs a `wait`, which shows in the execution strip too.
 
+**Nudges by the length of the reply.** `topout-plot decisions --table --by-tokens` prints each phase's replies by token bin
+(the figure's own bins, two to an octave): how many replies the bin holds, how many were cut off, how many were nudged, and
+the nudged share with its 95% Wilson interval. `--by-tokens 512,8192,65536` sums the bins between those tokens into one row;
+the tokens have to be where bins start, and the refusal lists them.
+
+- It answers whether an arm loses the call format in its long replies, its short ones, or at any length. Read planning for
+  that: a planning reply opens a conversation, so nothing the model wrote is above it.
+- In execution a nudge sits in the conversation and the next reply often repeats it, quickly. Those short nudged replies
+  are the chain, not length, and this table does not separate the two.
+- The interval reads every reply as an independent draw. A game's replies share its boards, so it is a reading of the
+  counts, not of the games ([rule 5](why.md#rules-we-hold-ourselves-to) still holds: apart rules out one rate, overlapping says nothing).
+- The bin is the whole reply's completion tokens, thinking included. Length is not assigned: a reply going wrong may run
+  long for that reason.
+
 ## Moves
 
 ![moves](../www/img/moves.png)

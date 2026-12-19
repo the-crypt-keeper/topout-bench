@@ -165,6 +165,11 @@ huge one is the point.
   agreed in every game, so one stayed, under the plainer name. Only a refusal could split them, and a refusal is a decision
   lost too. Cut replies still show, black, in the token histogram.
 
+- **A nudge has a length.** The nudged column says how often; it cannot say where. Counting nudged replies in the token
+  bins, as cut ones already were, showed arms that lose the call format only in their long planning replies and arms that
+  lose it in short execution replies, which one rate per phase had drawn as the same bar. It is a table and not a part of
+  the figure: per bin the counts are small, and a share drawn without its count reads as more than it is.
+
 ## Two arms, column by column
 
 Two arms' fingerprints can look alike by eye and differ, or look a little different and be two draws of one player. Overlapping

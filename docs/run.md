@@ -91,6 +91,7 @@ http://127.0.0.1:8050; }`, no rewrite).
     uv run topout-plot.py decisions --dataset results --only "Claude Haiku 5.5" -o haiku.png
     uv run topout-plot.py moves --dataset results --only "Qwen3.8 27B" --arm mine=games/run1 --only mine -o moves.svg
     uv run topout-plot.py games --dataset results --table
+    uv run topout-plot.py decisions --dataset results --only "Qwen4 35B" --table --by-tokens 512,8192,65536
 
 Kinds: `burden`, `games`, `decisions`, `moves`. They are the Explorer's figures, with a title and note so they
 stand alone. `--table` prints the numbers instead or as well. `--only` takes an arm's name or the start of several, and
