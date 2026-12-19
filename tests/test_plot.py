@@ -23,6 +23,9 @@ def test_every_kind_writes_its_page_and_prints_its_table(fake_engine, tmp_path):
         r = _plot(kind, *arms, "-o", out, "--table")
         assert r.returncode == 0, (kind, r.stderr)
         assert "one" in r.stdout and "two" in r.stdout and out.stat().st_size > 1000
+    r = _plot("decisions", *arms, "--table", "--by-tokens")
+    assert r.returncode == 0 and "nudged share" in r.stdout and "one" in r.stdout and "two" in r.stdout, r.stderr
+    assert _plot("moves", *arms, "--table", "--by-tokens").returncode       # it is the decisions table's
     r = _plot("burden", *arms, "--only", "one", "--table")
     assert "one" in r.stdout and "two" not in r.stdout
     r = _plot("burden", *arms, "--only", "on", "--table")               # the start of a name ends at a word

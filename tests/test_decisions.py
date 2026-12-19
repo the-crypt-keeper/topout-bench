@@ -25,6 +25,11 @@ def test_phases_split_by_conversation_turn_and_a_truncated_reply_has_no_calls():
     assert plan["calls"] == {1: 1, 2: 1} and execute["calls"] == {2: 1, 0: 1}      # the nudge is the 0
     assert plan["verbs"] == {"start": 2, "drop": 1} and execute["verbs"] == {"left": 1, "drop": 1}
     assert per_piece == {4: 1, 1: 1}                         # both phases, every attempt
+    # by length: the nudge sits in its own reply's bin, in its own phase; the cut plan has no call either and is not one
+    assert plan["nudged"] == {} and execute["nudged"] == {decisions.token_bin(50): 1}
+    assert plan["cut"] == {decisions.token_bin(49152): 1}
+    assert [(r, c, n) for _, r, c, n in decisions.by_tokens(plan)] == [(1, 0, 0), (1, 0, 0), (1, 1, 0)]     # 2,000 and 3,000 tokens are two bins
+    assert [(r, c, n) for _, r, c, n in decisions.by_tokens(execute)] == [(1, 0, 1), (1, 0, 0)]
 
 
 def test_a_truncated_decision_is_counted_in_its_phase_and_is_not_a_reply():

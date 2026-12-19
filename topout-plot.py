@@ -14,7 +14,8 @@ name starts with it: "Claude Haiku 5.5" is every effort of it.
   burden     burden against tokens per piece; --perf score or seconds (per piece) in place of burden; --show full ladder,
              best performance or cost frontier; tokens are the mean per piece
   games      every game's burden (--perf: score, seconds), one row per arm, best first
-  decisions  planning and execution fingerprints
+  decisions  planning and execution fingerprints; --table --by-tokens: each phase's replies by token bin, with how many
+             of a bin's replies were cut off and how many nudged (counts: a bin with few replies says little)
   moves      each placement's lines cleared and sealed cells added
   compare    (--table only) every other arm against the first, column by column of the fingerprint: overlap and shift,
              the cross band against each arm's self band, at matched games a side (topout/compare.py)
@@ -59,7 +60,7 @@ def figure(kind: str, data: Data, names: list[str], show: str, columns: int, bar
     return caption(fig, title, note, max(640, 430 * min(columns, len(names))))
 
 
-def table(kind: str, data: Data, names: list[str]) -> None:
+def table(kind: str, data: Data, names: list[str], by_tokens: bool = False) -> None:
     w = max(len(n) for n in names)
     if kind == "burden":
         print(f"{'arm':{w}s}  games  burden  95% of mean     tokens/piece mean        alive   score  s/piece")
@@ -73,6 +74,13 @@ def table(kind: str, data: Data, names: list[str]) -> None:
                 ps = g["pieces"]
                 print(f"{n:{w}s}  {g['key']:13s}  {g['burden']:6.2f}  {len(ps):6d}  {g['lines']:5d}  {'alive' if g['survived'] else 'topped out':11s}  "
                       f"{ps[-1]['sealed']:12d}  {sum(p['truncated'] for p in ps):9d}  {sum(p['nudged'] for p in ps):6d}  {g['score']:6,}  {g['seconds']:7.2f}")
+    elif kind == "decisions" and by_tokens:
+        print(f"{'arm':{w}s}  phase      tokens from       to  replies  cut off  nudged  nudged share")
+        for n in names:
+            for phase, d in zip(figures.PHASE, data.arms[n]["both"]):
+                for k, replies, cut, nudged in decisions.by_tokens(d):
+                    lo, hi = decisions.bin_edges(k)
+                    print(f"{n:{w}s}  {phase:9s}  {lo:11,.0f}  {hi:7,.0f}  {replies:7d}  {cut:7d}  {nudged:6d}  {nudged / replies:12.1%}")
     elif kind == "decisions":
         print(f"{'arm':{w}s}  phase      replies      tokens p10/p50/p90/max  truncated  nudged")
         for n in names:
@@ -144,6 +152,7 @@ def main() -> None:
     ap.add_argument("--show", choices=tuple(figures.SHOW), default="ladders", help="burden: which arms (performance: each model's best)")
     ap.add_argument("--perf", choices=tuple(figures.PERF), default="burden", help="burden and games: the measure (seconds: per piece)")
     ap.add_argument("--columns", type=int, default=3, help="moves: panels to a row")
+    ap.add_argument("--by-tokens", action="store_true", help="decisions --table: replies, cut off and nudged by token bin")
     ap.add_argument("--bare", action="store_true", help="no title or note: for a page that says them itself (www/img)")
     a = ap.parse_args()
     if not a.out and not a.table:
@@ -152,6 +161,8 @@ def main() -> None:
         ap.error("compare is a table: give --table, not -o")
     if a.out and a.out.suffix not in (*STILL, ".html"):
         ap.error(f"-o {a.out}: not {', '.join(STILL)} or .html")
+    if a.by_tokens and not (a.kind == "decisions" and a.table):
+        ap.error("--by-tokens is for decisions --table")
     if a.columns < 1:
         ap.error("--columns must be >= 1")
     data = from_arguments(ap, a)
@@ -159,7 +170,7 @@ def main() -> None:
     if data.skipped:
         print(f"{data.skipped} games still running, skipped")
     if a.table:
-        table(a.kind, data, names)
+        table(a.kind, data, names, a.by_tokens)
     if a.out:
         write(figure(a.kind, data, names, a.show, a.columns, a.bare, a.perf), a.out)
         print(f"wrote {a.out}")
