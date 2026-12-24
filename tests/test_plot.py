@@ -30,6 +30,14 @@ def test_every_kind_writes_its_page_and_prints_its_table(fake_engine, tmp_path):
     assert r.returncode == 0 and "Wilson" in r.stdout, r.stderr
     r = _plot("decisions", *arms, "--table", "--by-tokens", "1000")
     assert r.returncode and "not where a token bin starts" in r.stderr and "Traceback" not in r.stderr
+    r = _plot("decisions", *arms, "--outcomes")                         # a name and one JSON object a line, nothing else
+    lines = [line.split(None, 1) for line in r.stdout.splitlines()]
+    assert r.returncode == 0 and [name for name, _ in lines] == ["one", "two"], r.stderr
+    one = json.loads(lines[0][1])
+    assert list(one) == ["burden", "interval", "alive", "planning", "execution"] and one["alive"][1] == 1
+    assert one["planning"]["n"] >= 3 and "wait" in one["execution"] and "wait" not in one["planning"]
+    r = _plot("burden", *arms, "--outcomes")
+    assert r.returncode and "--outcomes is for decisions" in r.stderr and "Traceback" not in r.stderr
     r = _plot("burden", *arms, "--only", "one", "--table")
     assert "one" in r.stdout and "two" not in r.stdout
     r = _plot("burden", *arms, "--only", "on", "--table")               # the start of a name ends at a word

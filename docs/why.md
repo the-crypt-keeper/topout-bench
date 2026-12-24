@@ -169,6 +169,9 @@ huge one is the point.
   bins, as cut ones already were, showed arms that lose the call format only in their long planning replies and arms that
   lose it in short execution replies, which one rate per phase had drawn as the same bar. It is a table and not a part of
   the figure: per bin the counts are small, and a share drawn without its count reads as more than it is.
+- **One line an arm is a compression of this figure**, not a measure of its own (`decisions --outcomes`). Tokens per piece, as a
+  mean or as quantiles, was tried for it first: it adds planning to execution, and a few pieces that ran out of room can
+  hold much of the total. Per phase, tokens are quantiles, and calls and buttons are the one share each that separates how arms steer.
 
 ## Two arms, column by column
 

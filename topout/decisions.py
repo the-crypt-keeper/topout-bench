@@ -121,6 +121,19 @@ def wilson(k: int, n: int, z: float = 1.959964) -> tuple[float, float]:
     return max(0.0, mid - half), min(1.0, mid + half)
 
 
+def outcome(d: dict, waits: bool = False) -> dict:
+    """A phase in a few numbers: its replies and their tokens at p10, p50, p90, p99 and the longest (a length, so never a
+    mean), the share of accepted replies that made exactly one call, and how many replies were nudged and decisions
+    truncated. waits adds wait's share of the buttons, which says something in execution only: a paused board needs none."""
+    ts, accepted = sorted(d["tokens"]), sum(d["calls"].values())
+    out = {"n": d["n"], "p10_p50_p90_p99_max": [ts[min(len(ts) - 1, int(p * len(ts)))] for p in (.1, .5, .9, .99, 1)] if ts else None,
+           "one_call": round(d["calls"][1] / accepted, 2) if accepted else None, "nudged": d["calls"][0], "truncated": d["truncated"]}
+    if waits:
+        pressed = sum(d["verbs"].values())
+        out["wait"] = round(d["verbs"]["wait"] / pressed, 2) if pressed else None
+    return out
+
+
 def rates(d: dict) -> dict[str, float]:
     """The share of the phase's decisions truncated (out of room, wait pressed), and of its replies nudged (no tool call)."""
     made = d["n"] - d["cut_replies"] + d["truncated"]

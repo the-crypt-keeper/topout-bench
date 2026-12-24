@@ -109,6 +109,17 @@ What to look for, with examples above:
 - **Nudges.** A long nudged bar is an arm that often answers with words and no button; Muse Glimmer xhigh and Swift Inkling
   do it in both phases. Each nudge costs a `wait`, which shows in the execution strip too.
 
+**An arm in one line.** `topout-plot decisions --outcomes` prints each arm's name and a JSON object, for a record that keeps
+one line a run: burden with its interval, games alive of games played, and each phase in a few numbers.
+
+- `p10_p50_p90_p99_max` are the phase's completion tokens per reply. A length has a long tail, so there is no mean.
+- `one_call` is the share of replies that pressed exactly one button. Near 1 is an arm that steers a button at a time, near 0
+  one that sends its moves bundled.
+- `n` is the phase's replies. `nudged` counts replies, `truncated` counts decisions. `wait` is its share of the buttons, for
+  execution only.
+- It is a compression, and says less than the figure: two humps in the tokens look like one wide one, and the other buttons,
+  the size of a bundle and the replies a piece took are left out.
+
 **Nudges by the length of the reply.** `topout-plot decisions --table --by-tokens` prints each phase's replies by token bin
 (the figure's own bins, two to an octave): how many replies the bin holds, how many were cut off, how many were nudged, and
 the nudged share with its 95% Wilson interval. `--by-tokens 512,8192,65536` sums the bins between those tokens into one row;

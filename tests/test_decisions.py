@@ -37,6 +37,25 @@ def test_phases_split_by_conversation_turn_and_a_truncated_reply_has_no_calls():
     assert [r[2:] for r in decisions.by_tokens(execute, [at(64)])] == [(1, 0, 1), (1, 0, 0)]
 
 
+def test_an_outcome_is_the_phase_in_a_few_numbers():
+    records = [json.loads(x) for x in [
+        *[_reply("tick", 1, 0, 100 * k, ["start"]) for k in range(1, 10)],             # nine plans of one call, 100 to 900 tokens
+        _reply("tick", 1, 0, 60000, ["start", "left", "drop"]),
+        _reply("tick", 1, 1, 40, ["wait"]),
+        _reply("tick", 1, 2, 50, [], parse_error="no tool call"),
+        _reply("tick", 1, 3, 60, ["left", "drop", "wait"]),
+        _reply("capped", 1, 4, 90000, [], reason="context"),
+        _reply("tick", 1, 4, 90000, [], action="wait", parse_error="capped", reason="context")]]
+    (plan, execute), _ = decisions.count(records)
+    assert decisions.outcome(plan) == {"n": 10, "p10_p50_p90_p99_max": [200, 600, 60000, 60000, 60000], "one_call": .9, "nudged": 0, "truncated": 0}
+    # of three accepted replies one made one call; the wait the driver pressed for the lost decision is not the model's
+    assert decisions.outcome(execute, waits=True) == {
+        "n": 4, "p10_p50_p90_p99_max": [40, 60, 90000, 90000, 90000], "one_call": .33, "nudged": 1, "truncated": 1, "wait": .5}
+    empty = decisions.merge([])[0][0]
+    assert decisions.outcome(empty, waits=True) == {
+        "n": 0, "p10_p50_p90_p99_max": None, "one_call": None, "nudged": 0, "truncated": 0, "wait": None}
+
+
 def test_wilson_against_values_worked_by_hand():
     lo, hi = decisions.wilson(0, 10)
     assert lo == 0 and abs(hi - 0.2775) < 5e-4                    # z^2 / (n + z^2)

@@ -1,11 +1,11 @@
 """topout-plot: the Explorer's figures as still images or pages, and their numbers as tables.
 
     python topout-plot.py burden | games | decisions | moves | compare
-        [--dataset DIR] [--arm NAME=PATH[,PATH...] ...] [--only NAME ...] [-o FILE] [--table] [--bare]
+        [--dataset DIR] [--arm NAME=PATH[,PATH...] ...] [--only NAME ...] [-o FILE] [--table] [--outcomes] [--bare]
 
 Contract. Reads finished journals (games still running are skipped and counted) through topout/data.py and its cache.
-Writes the file named by -o and nothing else; --table prints. At least one of the two. The figures are topout-explore's
-own (topout/figures.py).
+Writes the file named by -o and nothing else; --table and --outcomes print. At least one of them. The figures are
+topout-explore's own (topout/figures.py).
 
 -o ends in .png, .svg, .pdf or .webp (drawn by a Chrome or Chromium: one on PATH, or named by BROWSER_PATH, or fetched
 once with `plotly_get_chrome`) or .html (no browser, and keeps the hover). --only keeps the arms with that name or whose
@@ -16,7 +16,9 @@ name starts with it: "Claude Haiku 5.5" is every effort of it.
   games      every game's burden (--perf: score, seconds), one row per arm, best first
   decisions  planning and execution fingerprints; --table --by-tokens: each phase's replies by token bin, with how many
              of a bin's replies were cut off and how many nudged, and the nudged share's 95% Wilson interval (every reply
-             read as an independent draw). --by-tokens 512,8192,... sums the bins between those tokens into one row
+             read as an independent draw). --by-tokens 512,8192,... sums the bins between those tokens into one row.
+             --outcomes: an arm in one line, its name and a JSON object: burden with its 95% interval, games alive of
+             games played, and each phase in a few numbers (decisions.outcome)
   moves      each placement's lines cleared and sealed cells added
   compare    (--table only) every other arm against the first, column by column of the fingerprint: overlap and shift,
              the cross band against each arm's self band, at matched games a side (topout/compare.py)
@@ -24,6 +26,7 @@ name starts with it: "Claude Haiku 5.5" is every effort of it.
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
@@ -103,6 +106,16 @@ def table(kind: str, data: Data, names: list[str], by_tokens: list[int] | None |
                     print(f"{n:{w}s}  {x:13d}  {len(s):10d}  {len(s) / len(moves):6.1%}  {np.mean(s):+18.2f}")
 
 
+def outcomes(data: Data, names: list[str]) -> None:
+    w = max(len(n) for n in names)
+    for n in names:
+        a = data.arms[n]
+        plan, execute = a["both"]
+        print(f"{n:{w}s}  " + json.dumps({
+            "burden": round(a["burden"], 2), "interval": [round(x, 2) for x in a["ci"]["burden"]], "alive": [a["reached"], len(a["games"])],
+            "planning": decisions.outcome(plan), "execution": decisions.outcome(execute, waits=True)}))
+
+
 def _band(b) -> str:
     return f"{b[1]:5.2f} [{b[0]:5.2f}, {b[2]:5.2f}]"
 
@@ -156,10 +169,13 @@ def main() -> None:
     ap.add_argument("--columns", type=int, default=3, help="moves: panels to a row")
     ap.add_argument("--by-tokens", nargs="?", const="", metavar="TOKENS,...",
                     help="decisions --table: replies, cut off and nudged by token bin; with tokens (bin edges), one row between each")
+    ap.add_argument("--outcomes", action="store_true", help="decisions: an arm in one line of JSON, burden and both phases in a few numbers")
     ap.add_argument("--bare", action="store_true", help="no title or note: for a page that says them itself (www/img)")
     a = ap.parse_args()
-    if not a.out and not a.table:
+    if not (a.out or a.table or a.outcomes):
         ap.error("give -o, --table or both")
+    if a.outcomes and a.kind != "decisions":
+        ap.error("--outcomes is for decisions")
     if a.kind == "compare" and a.out:
         ap.error("compare is a table: give --table, not -o")
     if a.out and a.out.suffix not in (*STILL, ".html"):
@@ -180,6 +196,8 @@ def main() -> None:
         print(f"{data.skipped} games still running, skipped")
     if a.table:
         table(a.kind, data, names, by_tokens)
+    if a.outcomes:
+        outcomes(data, names)
     if a.out:
         write(figure(a.kind, data, names, a.show, a.columns, a.bare, a.perf), a.out)
         print(f"wrote {a.out}")
